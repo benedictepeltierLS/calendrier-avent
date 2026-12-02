@@ -1459,3 +1459,8 @@ a.btn { text-decoration: none; }
 .taupe-bulle.bon { background: #fff; color: #e8265f; box-shadow: 0 3px 8px rgba(120, 0, 40, 0.3); }
 .taupe-bulle.mauvais { background: #2b0613; color: #ffd1dc; }
 @keyframes taupe-bulle { 0% { opacity: 0; transform: translate(-50%, 10px) scale(0.6); } 25% { opacity: 1; transform: translate(-50%, -6px) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -34px) scale(1); } }
+
+/* Espace organisatrice : passer d'un calendrier à l'autre. */
+.choix-calendrier { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.choix-calendrier label { margin: 0; white-space: nowrap; font-weight: 800; }
+.choix-calendrier select { flex: 1; margin: 0; }

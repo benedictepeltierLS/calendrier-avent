@@ -35,6 +35,8 @@ create table if not exists public.joueur (
 );
 -- Joueuse d'essai de l'organisatrice : toutes les cases ouvertes, invisible des autres, hors classement.
 alter table public.joueur add column if not exists test boolean not null default false;
+-- Joueur arrivé en cours de route : pas de pénalité de retard pour les cases qu'il rattrape.
+alter table public.joueur add column if not exists sans_retard boolean not null default false;
 
 -- Une case = un jour. Son contenu dépend du niveau de la joueuse (table case_variante).
 create table if not exists public.case_jour (
@@ -135,6 +137,12 @@ language sql stable as $$
   select (t at time zone o.fuseau)::date > o.date_debut + (numero - 1)
 $$;
 
+create or replace function public._retard(o public.occasion, numero int, t timestamptz, p_joueur uuid) returns boolean
+language sql stable as $$
+  select public._retard(o, numero, t)
+     and not coalesce((select j.sans_retard from public.joueur j where j.id = p_joueur), false)
+$$;
+
 -- Comparaison façon « mot gelé » : 2 = bien placée, 1 = présente ailleurs, 0 = absente.
 create or replace function public._retour(s text, e text) returns int[]
 language plpgsql immutable as $$
@@ -214,7 +222,7 @@ language sql stable as $$
           then round(100.0 * coalesce(array_length(p.items_ok, 1), 0) / greatest(jsonb_array_length(v.items), 1))
           else 100 end)::int
     - 15 * p.indices_utilises
-    - case when public._retard(o, c.numero, t) then 20 else 0 end)
+    - case when public._retard(o, c.numero, t, p.joueur_id) then 20 else 0 end)
 $$;
 
 create or replace function public._total(o public.occasion, p_joueur uuid) returns int
@@ -490,7 +498,7 @@ begin
 
   if e = secret then
     pts := greatest(40, 100 - 15 * greatest(nb - coalesce((v.bareme->>'essais_parfaits')::int, 3), 0))
-           - case when public._retard(o, c.numero, now()) then 20 else 0 end;
+           - case when public._retard(o, c.numero, now(), p_joueur) then 20 else 0 end;
     update public.progression set resolue_at = now(), points = pts
      where joueur_id = p_joueur and case_id = c.id returning * into p;
   elsif nb >= maxi then
@@ -515,7 +523,7 @@ begin
   if p.tentatives >= maxi then
     return public._etat_case(o, c, v, p, p_joueur) || '{"ok": false, "raison": "tentatives"}';
   end if;
-  retard := case when public._retard(o, c.numero, now()) then 20 else 0 end;
+  retard := case when public._retard(o, c.numero, now(), p_joueur) then 20 else 0 end;
   plancher := coalesce((v.bareme->>'plancher')::int, 20);
 
   if c.type_score = 'score' then
@@ -767,6 +775,7 @@ end $$;
 revoke all on function public._norm(text) from public, anon, authenticated;
 revoke all on function public._ouverture(public.occasion, int) from public, anon, authenticated;
 revoke all on function public._retard(public.occasion, int, timestamptz) from public, anon, authenticated;
+revoke all on function public._retard(public.occasion, int, timestamptz, uuid) from public, anon, authenticated;
 revoke all on function public._retour(text, text) from public, anon, authenticated;
 revoke all on function public._occ(text) from public, anon, authenticated;
 revoke all on function public._occ_admin(text, text) from public, anon, authenticated;
