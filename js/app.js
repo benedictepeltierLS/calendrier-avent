@@ -142,7 +142,7 @@
         : el("span", { class: "etincelle", text: "✨" });
       const libelle = { verrouillee: "pas encore ouverte", terminee: `terminée, ${pts(c.points)}`, ouverte: "commencée", disponible: "disponible" }[s];
       const jour = duJour && duJour.numero === c.numero && s !== "verrouillee" ? " aujourdhui" : "";
-      const decos = DECOS[etat.theme] || DECOS.botanique;
+      const decos = DECOS[etat.theme] || (String(etat.theme).startsWith("botanique-chat") ? DECOS["botanique-chat"] : DECOS.botanique);
       const deco = decos[c.numero] ? el("span", { class: `deco ${decos[c.numero]}`, "aria-hidden": "true" }) : null;
       const b = el("button", { class: `case c${c.numero % 4} ${s}${taille}${jour}`, type: "button", "aria-label": `Case ${c.numero}, ${libelle}` },
         el("div", { class: "interieur" }, interieur),
