@@ -24,8 +24,8 @@
   function lireJoueuse() { try { return localStorage.getItem(cleJoueuse()); } catch (e) { return null; } }
   function ecrireJoueuse(id) { try { localStorage.setItem(cleJoueuse(), id); } catch (e) {} }
 
-  const fmtDate = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" });
-  const fmtHeure = new Intl.DateTimeFormat("fr-FR", { hour: "numeric", minute: "2-digit", timeZone: "Europe/Paris" });
+  const fmtDate = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long"});
+  const fmtHeure = new Intl.DateTimeFormat("fr-FR", { hour: "numeric", minute: "2-digit"});
   const fmtNombre = new Intl.NumberFormat("fr-FR");
   function quand(iso) {
     const d = new Date(iso);
@@ -142,7 +142,7 @@
         : el("span", { class: "etincelle", text: "✨" });
       const libelle = { verrouillee: "pas encore ouverte", terminee: `terminée, ${pts(c.points)}`, ouverte: "commencée", disponible: "disponible" }[s];
       const jour = duJour && duJour.numero === c.numero && s !== "verrouillee" ? " aujourdhui" : "";
-      const decos = DECOS[etat.theme] || DECOS.botanique;
+      const decos = DECOS[etat.theme] || (String(etat.theme).startsWith("botanique-chat") ? DECOS["botanique-chat"] : DECOS.botanique);
       const deco = decos[c.numero] ? el("span", { class: `deco ${decos[c.numero]}`, "aria-hidden": "true" }) : null;
       const b = el("button", { class: `case c${c.numero % 4} ${s}${taille}${jour}`, type: "button", "aria-label": `Case ${c.numero}, ${libelle}` },
         el("div", { class: "interieur" }, interieur),
@@ -480,7 +480,7 @@
         const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
         const dernier = (d.essais || [])[(d.essais || []).length - 1];
         const perdu = t === "essais" && !!dernier && norm(dernier.essai) !== norm(d.solution);
-        const titre = perdu ? (d.mecanique === "mastermind" ? `Le code était ${window.Jeux.code(d.solution)}` : `Le mot était ${d.solution}.`) : t === "defi" ? "Défi validé !" : "Bravo !";
+        const titre = perdu ? (d.mecanique === "mastermind" ? (d.contenu && d.contenu.vignettes ? "Le coffre est resté fermé." : `Le code était ${window.Jeux.code(d.solution)}`) : `Le mot était ${d.solution}.`) : t === "defi" ? "Défi validé !" : "Bravo !";
         const resultat = el("div", { class: "revelation resultat" },
           el("div", { class: "etiquette", text: titre }),
           el("div", { class: "points-gagnes", text: `+${d.points}` }),
