@@ -1518,8 +1518,16 @@
         const duree = (c.duree || 45) * 1000;
         const pCoeur = c.coeur === undefined ? 0.35 : c.coeur;
         const n = 9;
-        let score = 0, fini = false;
-        const info = el("p", { class: "chrono", text: "Tape les flammes, pas les cœurs !" });
+        let score = 0, serie = 0, fini = false;
+        const MOTS = c.mots || ["Next !", "Bye !", "Au suivant !", "Ciao !", "Swipe !", "Dégage !", "Ouste !", "+1"];
+        const compteur = el("span", { class: "taupe-puce", text: "🔥 0" });
+        const chrono = el("span", { class: "taupe-puce", text: "⏱ 45 s" });
+        const info = el("div", { class: "taupe-barre" }, compteur, el("span", { class: "taupe-titre", text: "Tape les flammes !" }), chrono);
+        function bulle(t, texte, classe) {
+          const b = el("span", { class: `taupe-bulle ${classe}`, text: texte });
+          t.trou.appendChild(b);
+          setTimeout(() => b.remove(), 750);
+        }
         const trous = Array.from({ length: n }, () => {
           const cible = el("button", { type: "button", class: "taupe-cible", "aria-label": "Vide", tabindex: "-1" });
           const trou = el("div", { class: "taupe-trou" }, cible);
@@ -1546,14 +1554,18 @@
             e.preventDefault();
             if (fini || !t.type) return;
             if (t.type === "flamme") {
-              score += 1; window.Effets.clochette(1100, 0.12); window.Effets.vibre(15);
+              score += 1; serie += 1; window.Effets.clochette(1000 + Math.min(serie, 8) * 40, 0.12); window.Effets.vibre(15);
               t.cible.classList.add("touchee");
+              bulle(t, serie >= 5 && serie % 5 === 0 ? `Série de ${serie} !` : MOTS[Math.floor(Math.random() * MOTS.length)], "bon");
             } else {
-              score = Math.max(0, score - malus); window.Effets.erreur(); window.Effets.vibre(60);
+              score = Math.max(0, score - malus); serie = 0; window.Effets.erreur(); window.Effets.vibre(60);
+              t.cible.replaceChildren(el("span", { text: "💔" }));
+              t.cible.classList.add("brise");
+              bulle(t, `−${malus}`, "mauvais");
               plateau.classList.remove("rate"); void plateau.offsetWidth; plateau.classList.add("rate");
             }
             t.type = null;
-            setTimeout(() => { if (!t.type) cacher(t); }, 160);
+            setTimeout(() => { if (!t.type) cacher(t); }, 260);
           });
         }
         function image(maintenant) {
@@ -1570,18 +1582,20 @@
             prochain = maintenant + (720 - 380 * f) * (0.7 + Math.random() * 0.6);
           }
           const reste = Math.max(0, Math.ceil((duree - ecoule) / 1000));
-          info.textContent = `🔥 ${score} · ⏱ ${reste} s`;
+          compteur.textContent = `🔥 ${score}`;
+          chrono.textContent = `⏱ ${reste} s`;
+          chrono.classList.toggle("urgent", reste <= 10);
           if (ecoule >= duree) {
             fini = true;
             trous.forEach(cacher);
-            info.textContent = `Terminé : ${score} point${score > 1 ? "s" : ""} !`;
+            info.replaceChildren(el("span", { class: "taupe-titre", text: `Terminé : ${score} point${score > 1 ? "s" : ""} !` }));
             window.Effets.carillon();
             setTimeout(() => outils.score({ valeur: score }).catch((e) => window.Effets.toast(e.message)), 1200);
             return;
           }
           requestAnimationFrame(image);
         }
-        zone.replaceChildren(info, plateau);
+        zone.replaceChildren(el("div", { class: "taupe-ecran" }, info, plateau));
         voir(zone);
         requestAnimationFrame(image);
       }
