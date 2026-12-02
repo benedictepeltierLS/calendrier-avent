@@ -24,8 +24,8 @@
   function lireJoueuse() { try { return localStorage.getItem(cleJoueuse()); } catch (e) { return null; } }
   function ecrireJoueuse(id) { try { localStorage.setItem(cleJoueuse(), id); } catch (e) {} }
 
-  const fmtDate = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" });
-  const fmtHeure = new Intl.DateTimeFormat("fr-FR", { hour: "numeric", minute: "2-digit", timeZone: "Europe/Paris" });
+  const fmtDate = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long"});
+  const fmtHeure = new Intl.DateTimeFormat("fr-FR", { hour: "numeric", minute: "2-digit"});
   const fmtNombre = new Intl.NumberFormat("fr-FR");
   function quand(iso) {
     const d = new Date(iso);
