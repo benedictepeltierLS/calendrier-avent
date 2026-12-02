@@ -445,7 +445,8 @@
 
     function dessinerBas() {
       const parties = [];
-      const t = d.type_score;
+      // Une variante « défi » (par exemple la mission photo d’un joueur) se valide par l’organisatrice, quel que soit le type de la case.
+      const t = d.mecanique === "defi" ? "defi" : d.type_score;
 
       if (!d.resolue) {
         if (t === "enigme" && !window.Jeux.saisieIntegree(d)) {

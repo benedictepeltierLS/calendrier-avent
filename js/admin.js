@@ -302,7 +302,7 @@
     const zone = el("div", { class: "bloc zone-jeu" });
     const info = el("p", { class: "message" });
     let d = {
-      apercu: true, numero: c.numero, titre: c.titre, famille: c.famille, type_score: c.type_score, niveau, mecanique: v.mecanique, contenu: v.contenu,
+      apercu: true, numero: c.numero, titre: c.titre, famille: c.famille, type_score: v.mecanique === "defi" ? "defi" : c.type_score, niveau, mecanique: v.mecanique, contenu: v.contenu,
       nb_indices: (v.indices || []).length, indices: [], nb_etapes: (v.etapes || []).length, etape: 0, messages_etapes: [], nb_items: (v.items || []).length,
       items_ok: [], trouves: {}, essais: [], tentatives: 0, tentatives_max: (v.bareme && v.bareme.tentatives) || (c.type_score === "quiz" ? 1 : 3), meilleur: null, resolue: false, points: 0,
     };
