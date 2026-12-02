@@ -61,12 +61,44 @@
       } catch (e) { /* base pas encore à jour : pas de mode test */ }
     }
     document.getElementById("sous-titre").textContent = donnees.occasion.titre;
+    retenirCalendrier();
+  }
+
+  // ------------------------------------------------------------ plusieurs calendriers
+  // L'organisatrice qui gère plusieurs calendriers les retrouve tous ici : chaque calendrier ouvert une fois
+  // dans cet espace est gardé sur l'appareil (jamais dans le dépôt public), et le même code PIN sert pour passer de l'un à l'autre.
+  const CLE_LISTE = "cal-admin-calendriers";
+  function lireListe() { try { return JSON.parse(localStorage.getItem(CLE_LISTE)) || []; } catch (e) { return []; } }
+  function retenirCalendrier() {
+    const liste = lireListe().filter((x) => x.slug !== slug);
+    liste.push({ slug, titre: donnees.occasion.titre });
+    liste.sort((a, b) => a.titre.localeCompare(b.titre, "fr"));
+    try { localStorage.setItem(CLE_LISTE, JSON.stringify(liste)); } catch (e) {}
+    try { sessionStorage.setItem("cal-pin-commun", pin); } catch (e) {}
+  }
+  const lienAdmin = (s) => `admin.html?c=${encodeURIComponent(s)}`;
+  function choixCalendrier() {
+    const liste = lireListe();
+    if (liste.length < 2) return null;
+    const choix = el("select", { class: "champ", "aria-label": "Calendrier" }, liste.map((x) => {
+      const o = el("option", { value: x.slug, text: x.titre });
+      if (x.slug === slug) o.selected = true;
+      return o;
+    }));
+    choix.addEventListener("change", () => { location.href = lienAdmin(choix.value); });
+    return el("div", { class: "choix-calendrier" }, el("label", { text: "Calendrier" }), choix);
+  }
+  function ecranListe() {
+    const liste = lireListe();
+    if (!liste.length) { contenu.replaceChildren(el("p", { class: "bandeau", text: "Il manque l’identifiant du calendrier dans le lien (?c=…)." })); return; }
+    contenu.replaceChildren(el("div", { class: "bloc" }, el("p", { class: "consigne", text: "Quel calendrier veux-tu ouvrir ?" }),
+      el("div", { class: "choix-joueuse" }, liste.map((x) => el("button", { type: "button", text: x.titre, onclick: () => { location.href = lienAdmin(x.slug); } })))));
   }
 
   async function demarrer() {
     E.neige(document.getElementById("neige"));
-    if (!slug) { contenu.replaceChildren(el("p", { class: "bandeau", text: "Il manque l’identifiant du calendrier dans le lien (?c=…)." })); return; }
-    try { pin = sessionStorage.getItem(`cal-pin-${slug}`); } catch (e) {}
+    if (!slug) { ecranListe(); return; }
+    try { pin = sessionStorage.getItem(`cal-pin-${slug}`) || sessionStorage.getItem("cal-pin-commun"); } catch (e) {}
     if (pin) { try { await charger(); dessiner(); return; } catch (e) { pin = null; } }
     ecranConnexion();
   }
@@ -79,7 +111,7 @@
       el("button", { type: "button", role: "tab", class: onglet === k ? "actif" : null, "aria-selected": onglet === k ? "true" : "false", text: v,
         onclick: () => { onglet = k; dessiner(); } })));
     const vues = { jour: vueJour, cases: vueCases, suivi: vueSuivi, reglages: vueReglages };
-    contenu.replaceChildren(onglets, vues[onglet]());
+    contenu.replaceChildren(choixCalendrier() || "", onglets, vues[onglet]());
   }
 
   const maintenant = () => new Date(donnees.maintenant);
@@ -580,7 +612,7 @@
         el("div", { class: "deux" }, el("div", {}, el("label", { text: "Bon cadeau : montant maximum (€)" }), eurosMax), el("div", {}, el("label", { text: "Points pour ce maximum" }), pointsMax)),
         apercuBon,
         el("div", { class: "actions" }, enregistrer), msg),
-      el("button", { class: "btn secondaire plein", type: "button", text: "Se déconnecter", onclick: () => { try { sessionStorage.removeItem(`cal-pin-${slug}`); } catch (e) {} pin = null; ecranConnexion(); } }));
+      el("button", { class: "btn secondaire plein", type: "button", text: "Se déconnecter", onclick: () => { try { sessionStorage.removeItem(`cal-pin-${slug}`); sessionStorage.removeItem("cal-pin-commun"); } catch (e) {} pin = null; ecranConnexion(); } }));
   }
 
   demarrer();
