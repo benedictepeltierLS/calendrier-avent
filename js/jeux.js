@@ -930,7 +930,10 @@
       let occupe = false;
       const msg = message();
       const lignes = el("div", { class: "mm-lignes" });
-      const pion = (l, attrs) => el(attrs && attrs.onclick ? "button" : "span", { class: `mm-pion p${l}`, title: NOMS_COULEURS[l] || l, "aria-label": NOMS_COULEURS[l] || l, type: attrs && attrs.onclick ? "button" : null, ...(attrs || {}) });
+      // Des bouts de photos peuvent remplacer les couleurs : c.vignettes = { R: "data:image/…" }, c.noms = { R: "Maman" }.
+      const vign = c.vignettes || {}, noms = c.noms || {};
+      const nom = (l) => noms[l] || NOMS_COULEURS[l] || l;
+      const pion = (l, attrs) => el(attrs && attrs.onclick ? "button" : "span", { class: `mm-pion p${l}${vign[l] ? " photo" : ""}`, style: vign[l] ? `background-image:url("${vign[l]}")` : null, title: nom(l), "aria-label": nom(l), type: attrs && attrs.onclick ? "button" : null, ...(attrs || {}) });
       function dessine() {
         const rangs = essais.map((e, i) => el("div", { class: "mm-ligne" },
           el("span", { class: "mm-num", text: i + 1 }),
@@ -940,13 +943,13 @@
         if (!fini) rangs.push(el("div", { class: "mm-ligne courante" },
           el("span", { class: "mm-num", text: essais.length + 1 }),
           el("div", { class: "mm-pions" }, Array.from({ length: n }, (_, k) => saisie[k]
-            ? pion(saisie[k], { onclick: () => { saisie.splice(k, 1); dessine(); }, "aria-label": `Retirer ${NOMS_COULEURS[saisie[k]] || saisie[k]}` })
+            ? pion(saisie[k], { onclick: () => { saisie.splice(k, 1); dessine(); }, "aria-label": `Retirer ${nom(saisie[k])}` })
             : el("span", { class: "mm-pion vide" })))));
         lignes.replaceChildren(...rangs);
       }
       async function essayer() {
         if (occupe) return;
-        if (saisie.length < n) { msg.className = "message erreur"; msg.textContent = `Il faut ${n} couleurs.`; return; }
+        if (saisie.length < n) { msg.className = "message erreur"; msg.textContent = c.vignettes ? `Il faut ${n} photos.` : `Il faut ${n} couleurs.`; return; }
         occupe = true;
         try { await outils.essai(saisie.join("")); } catch (e) { msg.className = "message erreur"; msg.textContent = e.message; occupe = false; }
       }

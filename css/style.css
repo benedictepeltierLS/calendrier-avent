@@ -887,6 +887,8 @@ a.btn { text-decoration: none; }
 .mm-pion.vide { background: rgba(255, 255, 255, 0.06); border-style: dashed; box-shadow: none; }
 .mm-pion.pR { background: #d8434b; } .mm-pion.pV { background: #3aa76d; } .mm-pion.pB { background: #3b7be2; } .mm-pion.pJ { background: #f0c73a; }
 .mm-pion.pO { background: #ee8a35; } .mm-pion.pP { background: #a35ad8; } .mm-pion.pW { background: #f4f4f4; } .mm-pion.pM { background: #8a5a35; }
+.mm-pion.mm-pion.photo { background-color: #ddd; background-size: cover; background-position: center; width: 38px; height: 38px; }
+.mm-palette .mm-pion.mm-pion.photo { width: 54px; height: 54px; }
 .mm-retour { display: flex; flex-wrap: wrap; gap: 4px; width: 56px; }
 .mm-bien, .mm-mal { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
 .mm-bien { background: var(--or); }

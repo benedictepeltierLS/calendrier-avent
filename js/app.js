@@ -480,7 +480,7 @@
         const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
         const dernier = (d.essais || [])[(d.essais || []).length - 1];
         const perdu = t === "essais" && !!dernier && norm(dernier.essai) !== norm(d.solution);
-        const titre = perdu ? (d.mecanique === "mastermind" ? `Le code était ${window.Jeux.code(d.solution)}` : `Le mot était ${d.solution}.`) : t === "defi" ? "Défi validé !" : "Bravo !";
+        const titre = perdu ? (d.mecanique === "mastermind" ? (d.contenu && d.contenu.vignettes ? "Le coffre est resté fermé." : `Le code était ${window.Jeux.code(d.solution)}`) : `Le mot était ${d.solution}.`) : t === "defi" ? "Défi validé !" : "Bravo !";
         const resultat = el("div", { class: "revelation resultat" },
           el("div", { class: "etiquette", text: titre }),
           el("div", { class: "points-gagnes", text: `+${d.points}` }),
