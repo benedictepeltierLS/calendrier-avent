@@ -587,7 +587,7 @@
           setTimeout(() => champ.focus(), 50);
         }
         zone.replaceChildren(el("p", { class: "compteur-quiz", text: `Question ${i + 1} / ${questions.length}` }), barre,
-          el("div", { class: "quiz-question" }, el("div", { class: "q", text: q.q }), rejouer ? el("div", { class: "rangee centre", style: "margin:10px 0" }, rejouer) : null, reponse));
+          el("div", { class: "quiz-question" }, q.image ? el("img", { src: q.image, alt: "", class: "quiz-image" }) : null, el("div", { class: "q", text: q.q }), rejouer ? el("div", { class: "rangee centre", style: "margin:10px 0" }, rejouer) : null, reponse));
       }
       if (partie.reponses.length) {
         // Partie commencée puis fermée : on reprend là où elle s'est arrêtée (la question en cours est perdue).

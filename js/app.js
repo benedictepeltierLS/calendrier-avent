@@ -52,8 +52,11 @@
   function appliquerTheme(theme) {
     const t = theme && theme !== "nuit-hiver" ? theme : "";
     if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+    const couleur = COULEUR_BARRE[themeDeBase(t)] || "#0a1330";
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", COULEUR_BARRE[themeDeBase(t)] || "#0a1330");
+    if (meta) meta.setAttribute("content", couleur);
+    // Le raccourci de l'écran d'accueil reprend le nom et la couleur de ce calendrier.
+    if (window.Raccourci) window.Raccourci.majManifeste(etat && etat.titre, couleur);
     try { if (t) localStorage.setItem(`cal-theme:${slug}`, t); else localStorage.removeItem(`cal-theme:${slug}`); } catch (e) {}
   }
 
@@ -157,7 +160,13 @@
     majBandeau();
     placerFond(grille);
     proposerSurprise();
+    // Une fois par visite, une seconde après le calendrier : l'invitation à créer le raccourci.
+    if (!raccourciPropose && window.Raccourci) {
+      raccourciPropose = true;
+      setTimeout(() => window.Raccourci.proposer({ nom: etat.titre, test: !!(testId || (etat.moi && etat.moi.test)) }), 1000);
+    }
   }
+  let raccourciPropose = false;
 
   // ------------------------------------------------------------ image derrière les portes
   // Chaque case terminée dévoile son morceau d'une grande image (photo choisie par l'organisatrice,
