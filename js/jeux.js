@@ -1374,6 +1374,7 @@
       const zone = el("div");
       const restant = etat.tentatives_max - etat.tentatives;
       // Personnage : une image détourée (c.images[0], PNG transparent) ou, à défaut, un émoji (c.personnage).
+      // c.boule : le personnage est dans une boule à neige au lieu d'un panier.
       const perso = c.images && c.images[0] ? Object.assign(new Image(), { src: c.images[0] }) : null;
       function accueil() {
         const parts = [];
@@ -1400,6 +1401,39 @@
         cv.addEventListener("pointermove", deplace);
         cv.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
         const info = el("p", { class: "chrono", text: "Attrape les étoiles !" });
+        // Variante « boule à neige » (c.boule) : le personnage est dans une boule de verre posée sur un socle.
+        const rB = 46, yB = yHotte - 28;
+        const flocons = Array.from({ length: 14 }, () => ({ a: Math.random() * Math.PI * 2, d: Math.random() * 0.8, v: 0.4 + Math.random() * 0.6 }));
+        function boule(maintenant) {
+          const t = maintenant / 1000;
+          // Socle en bois avec un filet doré.
+          ctx.fillStyle = "#6b3b22";
+          ctx.beginPath(); ctx.moveTo(x - 34, yB + rB - 8); ctx.lineTo(x + 34, yB + rB - 8); ctx.lineTo(x + 42, yB + rB + 16); ctx.lineTo(x - 42, yB + rB + 16); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#e8c470"; ctx.fillRect(x - 38, yB + rB + 2, 76, 3);
+          // Intérieur de la boule : fond bleuté, personnage, neige qui tourbillonne.
+          ctx.save();
+          ctx.beginPath(); ctx.arc(x, yB, rB, 0, Math.PI * 2); ctx.clip();
+          const fond = ctx.createRadialGradient(x, yB - 10, 4, x, yB, rB);
+          fond.addColorStop(0, "#dfeefe"); fond.addColorStop(1, "#8fb3e0");
+          ctx.fillStyle = fond; ctx.fillRect(x - rB, yB - rB, rB * 2, rB * 2);
+          if (perso && perso.complete && perso.naturalWidth) {
+            const h = rB * 1.9, w = (h * perso.naturalWidth) / perso.naturalHeight;
+            ctx.drawImage(perso, x - w / 2, yB - h / 2 + 2, w, h);
+          } else {
+            ctx.font = "44px system-ui, sans-serif"; ctx.fillText(c.personnage || "🎅", x, yB + 2);
+          }
+          ctx.fillStyle = "rgba(255,255,255,0.95)";
+          for (const f of flocons) {
+            const ang = f.a + t * f.v, dist = rB * (0.2 + f.d * 0.75);
+            ctx.beginPath(); ctx.arc(x + Math.cos(ang) * dist, yB + Math.sin(ang * 1.3) * dist * 0.8, 1.8, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+          // Verre : contour et reflet.
+          ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(x, yB, rB, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(x, yB, rB - 8, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+        }
         function dessiner(maintenant) {
           const ecoule = maintenant - t0;
           const ciel = ctx.createLinearGradient(0, 0, 0, haut);
@@ -1413,7 +1447,9 @@
               ctx.fillStyle = "#4a4a58"; ctx.beginPath(); ctx.ellipse(o.x - 5, o.y - 4, 5, 3, 0.4, 0, Math.PI * 2); ctx.fill();
             } else { ctx.font = `${o.type === "or" ? 32 : 26}px system-ui, sans-serif`; ctx.fillText(o.type === "or" ? "🌟" : "⭐", o.x, o.y); }
           }
-          if (perso && perso.complete && perso.naturalWidth) {
+          if (c.boule) {
+            boule(maintenant);
+          } else if (perso && perso.complete && perso.naturalWidth) {
             const h = 68, w = (h * perso.naturalWidth) / perso.naturalHeight;
             ctx.drawImage(perso, x - w / 2, yHotte - 54, w, h);
             ctx.font = "42px system-ui, sans-serif"; ctx.fillText("🧺", x, yHotte + 18);
@@ -1438,7 +1474,8 @@
           for (let i = objets.length - 1; i >= 0; i--) {
             const o = objets[i];
             o.y += o.v * dt;
-            if (o.y > yHotte - 10 && o.y < yHotte + 22 && Math.abs(o.x - x) < demi) {
+            const attrape = c.boule ? o.y > yB - rB - 8 && o.y < yB + 10 && Math.abs(o.x - x) < rB + 6 : o.y > yHotte - 10 && o.y < yHotte + 22 && Math.abs(o.x - x) < demi;
+            if (attrape) {
               objets.splice(i, 1);
               if (o.type === "charbon") { score = Math.max(0, score - 3); flash = 0.45; window.Effets.erreur(); window.Effets.vibre(60); }
               else { score += o.type === "or" ? 3 : 1; window.Effets.clochette(o.type === "or" ? 1320 : 990, 0.15); }
