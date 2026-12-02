@@ -1408,3 +1408,6 @@ a.btn { text-decoration: none; }
 .boutons-raccourci { display: flex; gap: 10px; }
 .boutons-raccourci .btn { flex: 1 1 0; min-height: 48px; margin: 0; }
 @media (min-width: 600px) { .voile.raccourci { align-items: flex-end; } }
+
+/* Quiz avec une photo par question (associer chaque photo à sa légende). */
+.quiz-image { display: block; width: 100%; max-height: 40vh; max-height: 40dvh; object-fit: contain; border-radius: 12px; margin: 0 auto 10px; }
