@@ -1500,6 +1500,95 @@
       return [c.consigne ? el("p", { class: "consigne", text: c.consigne }) : null, zone];
     },
 
+    // Tape-taupe : des flammes et des cœurs surgissent de trous dans la neige.
+    // Taper une flamme rapporte un point, taper un cœur en fait perdre (c.malus, 2 par défaut).
+    taupe: (c, etat, outils) => {
+      const zone = el("div");
+      const restant = etat.tentatives_max - etat.tentatives;
+      const FLAMME = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#fd297b"/><stop offset=".5" stop-color="#ff5864"/><stop offset="1" stop-color="#ff8f4f"/></linearGradient></defs><path fill="url(#g)" d="M33 4c2 10-3 15-7 20-3 4-5 3-6-1-6 6-10 14-10 22 0 11 10 17 22 17s22-6 22-18C54 27 41 18 33 4z"/></svg>`);
+      const COEURS = c.coeurs || ["❤️", "💖", "💘", "💕"];
+      const malus = c.malus === undefined ? 2 : c.malus;
+      function accueil() {
+        const parts = [];
+        if (etat.meilleur !== null && etat.meilleur !== undefined) parts.push(el("p", { class: "consigne centre-texte", text: `Ton record : ${Number(etat.meilleur)} point${Number(etat.meilleur) > 1 ? "s" : ""}` }));
+        if (restant > 0) parts.push(el("div", { class: "rangee centre" }, el("button", { class: "btn", type: "button", text: etat.tentatives ? `Rejouer (${restant} tentative${restant > 1 ? "s" : ""})` : "Commencer", onclick: partie })));
+        zone.replaceChildren(...parts);
+      }
+      function partie() {
+        const duree = (c.duree || 45) * 1000;
+        const pCoeur = c.coeur === undefined ? 0.35 : c.coeur;
+        const n = 9;
+        let score = 0, fini = false;
+        const info = el("p", { class: "chrono", text: "Tape les flammes, pas les cœurs !" });
+        const trous = Array.from({ length: n }, () => {
+          const cible = el("button", { type: "button", class: "taupe-cible", "aria-label": "Vide", tabindex: "-1" });
+          const trou = el("div", { class: "taupe-trou" }, cible);
+          return { trou, cible, type: null, fin: 0 };
+        });
+        const plateau = el("div", { class: "taupe-plateau" }, trous.map((t) => t.trou));
+        const t0 = performance.now();
+        let prochain = t0 + 500;
+        function cacher(t) {
+          t.type = null;
+          t.cible.className = "taupe-cible";
+          t.cible.replaceChildren();
+          t.cible.setAttribute("aria-label", "Vide");
+        }
+        function montrer(t, type, maintenant, f) {
+          t.type = type;
+          t.fin = maintenant + (1150 - 550 * f) * (0.8 + Math.random() * 0.4);
+          t.cible.className = `taupe-cible sort ${type}`;
+          if (type === "flamme") { t.cible.replaceChildren(el("img", { src: FLAMME, alt: "", draggable: "false" })); t.cible.setAttribute("aria-label", "Flamme"); }
+          else { t.cible.replaceChildren(el("span", { text: COEURS[Math.floor(Math.random() * COEURS.length)] })); t.cible.setAttribute("aria-label", "Cœur"); }
+        }
+        for (const t of trous) {
+          t.cible.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            if (fini || !t.type) return;
+            if (t.type === "flamme") {
+              score += 1; window.Effets.clochette(1100, 0.12); window.Effets.vibre(15);
+              t.cible.classList.add("touchee");
+            } else {
+              score = Math.max(0, score - malus); window.Effets.erreur(); window.Effets.vibre(60);
+              plateau.classList.remove("rate"); void plateau.offsetWidth; plateau.classList.add("rate");
+            }
+            t.type = null;
+            setTimeout(() => { if (!t.type) cacher(t); }, 160);
+          });
+        }
+        function image(maintenant) {
+          if (fini) return;
+          const ecoule = maintenant - t0, f = Math.min(1, ecoule / duree);
+          for (const t of trous) if (t.type && maintenant > t.fin) cacher(t);
+          if (maintenant >= prochain) {
+            const libres = trous.filter((t) => !t.type && !t.cible.classList.contains("touchee"));
+            const actifs = n - libres.length;
+            if (libres.length && actifs < 2 + Math.round(f * 2)) {
+              const t = libres[Math.floor(Math.random() * libres.length)];
+              montrer(t, Math.random() < pCoeur ? "coeur" : "flamme", maintenant, f);
+            }
+            prochain = maintenant + (720 - 380 * f) * (0.7 + Math.random() * 0.6);
+          }
+          const reste = Math.max(0, Math.ceil((duree - ecoule) / 1000));
+          info.textContent = `🔥 ${score} · ⏱ ${reste} s`;
+          if (ecoule >= duree) {
+            fini = true;
+            trous.forEach(cacher);
+            info.textContent = `Terminé : ${score} point${score > 1 ? "s" : ""} !`;
+            window.Effets.carillon();
+            setTimeout(() => outils.score({ valeur: score }).catch((e) => window.Effets.toast(e.message)), 1200);
+            return;
+          }
+          requestAnimationFrame(image);
+        }
+        zone.replaceChildren(info, plateau);
+        voir(zone);
+        requestAnimationFrame(image);
+      }
+      accueil();
+      return [c.consigne ? el("p", { class: "consigne", text: c.consigne }) : null, zone];
+    },
+
     // Plus ou moins avec un jeu de 52 cartes : la suivante sera-t-elle plus haute ou plus basse ?
     // Chaque bonne réponse fait tomber une pièce de la liste « tenue » (ou la fait gagner, si style_liste vaut « gagne ») ;
     // au bout de « vies » erreurs, la partie s'arrête.
