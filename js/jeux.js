@@ -609,7 +609,9 @@
       const k = etat.resolue ? etapes.length : Math.min(etat.etape || 0, etapes.length - 1);
       const faites = etapes.slice(0, k).map((e, i) => el("div", { class: "etape-faite" },
         el("div", { class: "titre-etape", text: `🔓 ${e.titre}` }),
-        etat.messages_etapes && etat.messages_etapes[i] ? el("p", { class: "texte-jeu", text: etat.messages_etapes[i] }) : null));
+        etat.messages_etapes && etat.messages_etapes[i] ? el("p", { class: "texte-jeu", text: etat.messages_etapes[i] }) : null,
+        // Photo souvenir de l'étape (contenu.images, dans l'ordre des étapes), dévoilée une fois l'étape réussie.
+        c.images && c.images[i] ? el("img", { src: c.images[i], alt: "", class: "photo-etape", onclick: () => zoom(c.images[i]) }) : null));
       const courante = !etat.resolue && etapes[k]
         ? el("div", { class: "etape-courante" }, el("div", { class: "titre-etape", text: `🔒 ${etapes[k].titre}` }),
           [(jeux[etapes[k].mecanique] || jeux.texte)(etapes[k].contenu || {}, { ...etat, resolue: false }, outils)].flat(3).filter(Boolean))
