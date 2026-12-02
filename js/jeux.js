@@ -1374,6 +1374,7 @@
       const zone = el("div");
       const restant = etat.tentatives_max - etat.tentatives;
       // Personnage : une image détourée (c.images[0], PNG transparent) ou, à défaut, un émoji (c.personnage).
+      // c.boule : le personnage est dans une boule à neige au lieu d'un panier.
       const perso = c.images && c.images[0] ? Object.assign(new Image(), { src: c.images[0] }) : null;
       function accueil() {
         const parts = [];
@@ -1400,6 +1401,39 @@
         cv.addEventListener("pointermove", deplace);
         cv.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
         const info = el("p", { class: "chrono", text: "Attrape les étoiles !" });
+        // Variante « boule à neige » (c.boule) : le personnage est dans une boule de verre posée sur un socle.
+        const rB = 46, yB = yHotte - 28;
+        const flocons = Array.from({ length: 14 }, () => ({ a: Math.random() * Math.PI * 2, d: Math.random() * 0.8, v: 0.4 + Math.random() * 0.6 }));
+        function boule(maintenant) {
+          const t = maintenant / 1000;
+          // Socle en bois avec un filet doré.
+          ctx.fillStyle = "#6b3b22";
+          ctx.beginPath(); ctx.moveTo(x - 34, yB + rB - 8); ctx.lineTo(x + 34, yB + rB - 8); ctx.lineTo(x + 42, yB + rB + 16); ctx.lineTo(x - 42, yB + rB + 16); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#e8c470"; ctx.fillRect(x - 38, yB + rB + 2, 76, 3);
+          // Intérieur de la boule : fond bleuté, personnage, neige qui tourbillonne.
+          ctx.save();
+          ctx.beginPath(); ctx.arc(x, yB, rB, 0, Math.PI * 2); ctx.clip();
+          const fond = ctx.createRadialGradient(x, yB - 10, 4, x, yB, rB);
+          fond.addColorStop(0, "#dfeefe"); fond.addColorStop(1, "#8fb3e0");
+          ctx.fillStyle = fond; ctx.fillRect(x - rB, yB - rB, rB * 2, rB * 2);
+          if (perso && perso.complete && perso.naturalWidth) {
+            const h = rB * 1.9, w = (h * perso.naturalWidth) / perso.naturalHeight;
+            ctx.drawImage(perso, x - w / 2, yB - h / 2 + 2, w, h);
+          } else {
+            ctx.font = "44px system-ui, sans-serif"; ctx.fillText(c.personnage || "🎅", x, yB + 2);
+          }
+          ctx.fillStyle = "rgba(255,255,255,0.95)";
+          for (const f of flocons) {
+            const ang = f.a + t * f.v, dist = rB * (0.2 + f.d * 0.75);
+            ctx.beginPath(); ctx.arc(x + Math.cos(ang) * dist, yB + Math.sin(ang * 1.3) * dist * 0.8, 1.8, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+          // Verre : contour et reflet.
+          ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(x, yB, rB, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(x, yB, rB - 8, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+        }
         function dessiner(maintenant) {
           const ecoule = maintenant - t0;
           const ciel = ctx.createLinearGradient(0, 0, 0, haut);
@@ -1413,7 +1447,9 @@
               ctx.fillStyle = "#4a4a58"; ctx.beginPath(); ctx.ellipse(o.x - 5, o.y - 4, 5, 3, 0.4, 0, Math.PI * 2); ctx.fill();
             } else { ctx.font = `${o.type === "or" ? 32 : 26}px system-ui, sans-serif`; ctx.fillText(o.type === "or" ? "🌟" : "⭐", o.x, o.y); }
           }
-          if (perso && perso.complete && perso.naturalWidth) {
+          if (c.boule) {
+            boule(maintenant);
+          } else if (perso && perso.complete && perso.naturalWidth) {
             const h = 68, w = (h * perso.naturalWidth) / perso.naturalHeight;
             ctx.drawImage(perso, x - w / 2, yHotte - 54, w, h);
             ctx.font = "42px system-ui, sans-serif"; ctx.fillText("🧺", x, yHotte + 18);
@@ -1438,7 +1474,8 @@
           for (let i = objets.length - 1; i >= 0; i--) {
             const o = objets[i];
             o.y += o.v * dt;
-            if (o.y > yHotte - 10 && o.y < yHotte + 22 && Math.abs(o.x - x) < demi) {
+            const attrape = c.boule ? o.y > yB - rB - 8 && o.y < yB + 10 && Math.abs(o.x - x) < rB + 6 : o.y > yHotte - 10 && o.y < yHotte + 22 && Math.abs(o.x - x) < demi;
+            if (attrape) {
               objets.splice(i, 1);
               if (o.type === "charbon") { score = Math.max(0, score - 3); flash = 0.45; window.Effets.erreur(); window.Effets.vibre(60); }
               else { score += o.type === "or" ? 3 : 1; window.Effets.clochette(o.type === "or" ? 1320 : 990, 0.15); }
@@ -1456,6 +1493,109 @@
           requestAnimationFrame(image);
         }
         zone.replaceChildren(info, cv);
+        voir(zone);
+        requestAnimationFrame(image);
+      }
+      accueil();
+      return [c.consigne ? el("p", { class: "consigne", text: c.consigne }) : null, zone];
+    },
+
+    // Tape-taupe : des flammes et des cœurs surgissent de trous dans la neige.
+    // Taper une flamme rapporte un point, taper un cœur en fait perdre (c.malus, 2 par défaut).
+    taupe: (c, etat, outils) => {
+      const zone = el("div");
+      const restant = etat.tentatives_max - etat.tentatives;
+      const FLAMME = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#fd297b"/><stop offset=".5" stop-color="#ff5864"/><stop offset="1" stop-color="#ff8f4f"/></linearGradient></defs><path fill="url(#g)" d="M33 4c2 10-3 15-7 20-3 4-5 3-6-1-6 6-10 14-10 22 0 11 10 17 22 17s22-6 22-18C54 27 41 18 33 4z"/></svg>`);
+      const COEURS = c.coeurs || ["❤️", "💖", "💘", "💕"];
+      const malus = c.malus === undefined ? 2 : c.malus;
+      function accueil() {
+        const parts = [];
+        if (etat.meilleur !== null && etat.meilleur !== undefined) parts.push(el("p", { class: "consigne centre-texte", text: `Ton record : ${Number(etat.meilleur)} point${Number(etat.meilleur) > 1 ? "s" : ""}` }));
+        if (restant > 0) parts.push(el("div", { class: "rangee centre" }, el("button", { class: "btn", type: "button", text: etat.tentatives ? `Rejouer (${restant} tentative${restant > 1 ? "s" : ""})` : "Commencer", onclick: partie })));
+        zone.replaceChildren(...parts);
+      }
+      function partie() {
+        const duree = (c.duree || 45) * 1000;
+        const pCoeur = c.coeur === undefined ? 0.35 : c.coeur;
+        const n = 9;
+        let score = 0, serie = 0, fini = false;
+        const MOTS = c.mots || ["Next !", "Bye !", "Au suivant !", "Ciao !", "Swipe !", "Dégage !", "Ouste !", "+1"];
+        const compteur = el("span", { class: "taupe-puce", text: "🔥 0" });
+        const chrono = el("span", { class: "taupe-puce", text: "⏱ 45 s" });
+        const info = el("div", { class: "taupe-barre" }, compteur, el("span", { class: "taupe-titre", text: "Tape les flammes !" }), chrono);
+        function bulle(t, texte, classe) {
+          const b = el("span", { class: `taupe-bulle ${classe}`, text: texte });
+          t.trou.appendChild(b);
+          setTimeout(() => b.remove(), 750);
+        }
+        const trous = Array.from({ length: n }, () => {
+          const cible = el("button", { type: "button", class: "taupe-cible", "aria-label": "Vide", tabindex: "-1" });
+          const trou = el("div", { class: "taupe-trou" }, cible);
+          return { trou, cible, type: null, fin: 0 };
+        });
+        const plateau = el("div", { class: "taupe-plateau" }, trous.map((t) => t.trou));
+        const t0 = performance.now();
+        let prochain = t0 + 500;
+        function cacher(t) {
+          t.type = null;
+          t.cible.className = "taupe-cible";
+          t.cible.replaceChildren();
+          t.cible.setAttribute("aria-label", "Vide");
+        }
+        function montrer(t, type, maintenant, f) {
+          t.type = type;
+          t.fin = maintenant + (1150 - 550 * f) * (0.8 + Math.random() * 0.4);
+          t.cible.className = `taupe-cible sort ${type}`;
+          if (type === "flamme") { t.cible.replaceChildren(el("img", { src: FLAMME, alt: "", draggable: "false" })); t.cible.setAttribute("aria-label", "Flamme"); }
+          else { t.cible.replaceChildren(el("span", { text: COEURS[Math.floor(Math.random() * COEURS.length)] })); t.cible.setAttribute("aria-label", "Cœur"); }
+        }
+        for (const t of trous) {
+          t.cible.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            if (fini || !t.type) return;
+            if (t.type === "flamme") {
+              score += 1; serie += 1; window.Effets.clochette(1000 + Math.min(serie, 8) * 40, 0.12); window.Effets.vibre(15);
+              t.cible.classList.add("touchee");
+              bulle(t, serie >= 5 && serie % 5 === 0 ? `Série de ${serie} !` : MOTS[Math.floor(Math.random() * MOTS.length)], "bon");
+            } else {
+              score = Math.max(0, score - malus); serie = 0; window.Effets.erreur(); window.Effets.vibre(60);
+              t.cible.replaceChildren(el("span", { text: "💔" }));
+              t.cible.classList.add("brise");
+              bulle(t, `−${malus}`, "mauvais");
+              plateau.classList.remove("rate"); void plateau.offsetWidth; plateau.classList.add("rate");
+            }
+            t.type = null;
+            setTimeout(() => { if (!t.type) cacher(t); }, 260);
+          });
+        }
+        function image(maintenant) {
+          if (fini) return;
+          const ecoule = maintenant - t0, f = Math.min(1, ecoule / duree);
+          for (const t of trous) if (t.type && maintenant > t.fin) cacher(t);
+          if (maintenant >= prochain) {
+            const libres = trous.filter((t) => !t.type && !t.cible.classList.contains("touchee"));
+            const actifs = n - libres.length;
+            if (libres.length && actifs < 2 + Math.round(f * 2)) {
+              const t = libres[Math.floor(Math.random() * libres.length)];
+              montrer(t, Math.random() < pCoeur ? "coeur" : "flamme", maintenant, f);
+            }
+            prochain = maintenant + (720 - 380 * f) * (0.7 + Math.random() * 0.6);
+          }
+          const reste = Math.max(0, Math.ceil((duree - ecoule) / 1000));
+          compteur.textContent = `🔥 ${score}`;
+          chrono.textContent = `⏱ ${reste} s`;
+          chrono.classList.toggle("urgent", reste <= 10);
+          if (ecoule >= duree) {
+            fini = true;
+            trous.forEach(cacher);
+            info.replaceChildren(el("span", { class: "taupe-titre", text: `Terminé : ${score} point${score > 1 ? "s" : ""} !` }));
+            window.Effets.carillon();
+            setTimeout(() => outils.score({ valeur: score }).catch((e) => window.Effets.toast(e.message)), 1200);
+            return;
+          }
+          requestAnimationFrame(image);
+        }
+        zone.replaceChildren(el("div", { class: "taupe-ecran" }, info, plateau));
         voir(zone);
         requestAnimationFrame(image);
       }

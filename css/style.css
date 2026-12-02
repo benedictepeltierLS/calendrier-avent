@@ -1411,3 +1411,51 @@ a.btn { text-decoration: none; }
 
 /* Quiz avec une photo par question (associer chaque photo à sa légende). */
 .quiz-image { display: block; width: 100%; max-height: 40vh; max-height: 40dvh; object-fit: contain; border-radius: 12px; margin: 0 auto 10px; }
+
+/* Tape-taupe : un écran d'appli de rencontre sous la neige, des flammes à taper et des cœurs à éviter. */
+.taupe-ecran {
+  position: relative; max-width: 420px; margin: 0 auto; padding: 12px 12px 16px; border-radius: 26px; overflow: hidden;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.55) 0 2px, transparent 3px),
+    radial-gradient(circle at 78% 9%, rgba(255, 255, 255, 0.5) 0 2px, transparent 3px),
+    radial-gradient(circle at 46% 30%, rgba(255, 255, 255, 0.4) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 90% 46%, rgba(255, 255, 255, 0.45) 0 2px, transparent 3px),
+    radial-gradient(circle at 6% 64%, rgba(255, 255, 255, 0.45) 0 1.5px, transparent 2.5px),
+    linear-gradient(160deg, #fd297b 0%, #ff5864 55%, #ff9b52 100%);
+  box-shadow: 0 10px 30px rgba(253, 41, 123, 0.35), inset 0 0 0 2px rgba(255, 255, 255, 0.25);
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.taupe-barre { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; color: #fff; }
+.taupe-titre { flex: 1; text-align: center; font-weight: 900; font-size: clamp(0.85rem, 3.6vw, 1.05rem); white-space: nowrap; letter-spacing: 0.02em; text-shadow: 0 2px 6px rgba(120, 0, 40, 0.35); }
+.taupe-puce { min-width: 60px; text-align: center; padding: 5px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.95); color: #e8265f; font-weight: 900; box-shadow: 0 3px 10px rgba(120, 0, 40, 0.25); }
+.taupe-puce.urgent { animation: taupe-pouls 0.6s infinite; }
+@keyframes taupe-pouls { 50% { transform: scale(1.12); } }
+.taupe-plateau { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.taupe-plateau.rate { animation: taupe-rate 0.35s; }
+@keyframes taupe-rate { 0%, 100% { transform: none; } 25% { transform: translateX(-7px) rotate(-1deg); } 60% { transform: translateX(7px) rotate(1deg); } }
+.taupe-trou {
+  position: relative; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 50% 58%, #5a0f2e 0 40%, #8c1d45 52%, #fff 54%, #ffe9ef 70%, #ffd3df 100%);
+  box-shadow: 0 6px 0 rgba(150, 10, 60, 0.25), inset 0 3px 6px rgba(255, 255, 255, 0.8);
+}
+.taupe-cible {
+  position: absolute; inset: 8%; border: none; padding: 0; background: none; cursor: pointer; border-radius: 50%; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.taupe-cible > * { transform: translateY(110%) scale(0.6); transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.taupe-cible.sort > * { transform: translateY(4%) scale(1); }
+.taupe-cible.sort.flamme > * { animation: taupe-danse 0.9s ease-in-out infinite; }
+@keyframes taupe-danse { 0%, 100% { rotate: -6deg; } 50% { rotate: 6deg; } }
+.taupe-cible img { width: 70%; height: auto; filter: drop-shadow(0 3px 4px rgba(90, 0, 30, 0.45)); pointer-events: none; }
+.taupe-cible span { font-size: clamp(2.1rem, 12vw, 3.3rem); line-height: 1; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(90, 0, 30, 0.35)); }
+.taupe-cible.touchee > * { transform: translateY(4%) scale(1.45); opacity: 0; transition: transform 0.2s, opacity 0.2s; animation: none; }
+.taupe-cible.brise > * { transform: translateY(4%) scale(1.1); animation: none; }
+.taupe-bulle {
+  position: absolute; left: 50%; top: 4%; z-index: 2; white-space: nowrap; pointer-events: none;
+  padding: 3px 9px; border-radius: 999px; font-weight: 900; font-size: 0.85rem;
+  transform: translate(-50%, 0); animation: taupe-bulle 0.75s ease-out forwards;
+}
+.taupe-bulle.bon { background: #fff; color: #e8265f; box-shadow: 0 3px 8px rgba(120, 0, 40, 0.3); }
+.taupe-bulle.mauvais { background: #2b0613; color: #ffd1dc; }
+@keyframes taupe-bulle { 0% { opacity: 0; transform: translate(-50%, 10px) scale(0.6); } 25% { opacity: 1; transform: translate(-50%, -6px) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -34px) scale(1); } }
