@@ -112,18 +112,29 @@
       i === 2 ? el("button", { type: "button", class: "touche large", "aria-label": "Effacer", text: "⌫", onclick: () => onTouche("EFFACER") }) : null)));
   }
 
-  // Extraits musicaux : un seul lecteur, débloqué par le bouton « C'est parti » (obligatoire sur iPhone),
-  // et l'aperçu de 30 secondes du morceau, cherché sur iTunes au moment de la question.
+  // Extraits musicaux : un seul lecteur audio, pour toutes les chansons.
+  // Sur iPhone, un son ne démarre que s'il est lancé pendant un toucher : les adresses des extraits sont donc cherchées
+  // sur iTunes dès l'affichage du jeu, et chaque chanson est lancée directement dans le toucher qui la demande
+  // (« C'est parti », une réponse, « Réécouter »). Le premier lancement débloque aussi le lecteur pour la suite.
   const lecteur = new Audio();
   lecteur.preload = "auto";
-  const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+  const SILENCE = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+  function lire(src) {
+    try {
+      if (lecteur.src === src) lecteur.currentTime = 0; else lecteur.src = src;
+      const p = lecteur.play();
+      return p && p.then ? p : Promise.resolve();
+    } catch (e) { return Promise.reject(e); }
+  }
   function debloquerSon() {
-    try { lecteur.src = SILENCE; const p = lecteur.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    lire(SILENCE).catch(() => {});
     window.Effets.contexte();
   }
-  const cacheExtraits = {};
+  const cacheExtraits = {}, adressesExtraits = {};
+  const cleExtrait = (x) => `${x.artiste}|${x.titre}`;
   function chercheExtrait(x) {
-    const cle = `${x.artiste}|${x.titre}`;
+    const cle = cleExtrait(x);
+    if (x.url) return Promise.resolve(x.url);
     if (cacheExtraits[cle]) return cacheExtraits[cle];
     const promesse = new Promise((ok, ko) => {
       const nom = `cal_itunes_${Math.random().toString(36).slice(2)}`;
@@ -136,7 +147,7 @@
         const norme = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         const bon = res.find((t) => t.previewUrl && norme(t.artistName).includes(norme(x.artiste)) && norme(t.trackName).includes(norme(x.titre).slice(0, 8)))
           || res.find((t) => t.previewUrl && norme(t.artistName).includes(norme(x.artiste))) || res.find((t) => t.previewUrl);
-        if (bon) ok(bon.previewUrl); else ko(new Error("introuvable"));
+        if (bon) { adressesExtraits[cle] = bon.previewUrl; ok(bon.previewUrl); } else ko(new Error("introuvable"));
       };
       s.src = `https://itunes.apple.com/search?term=${encodeURIComponent(`${x.artiste} ${x.titre}`)}&media=music&entity=song&limit=10&country=FR&callback=${nom}`;
       s.onerror = () => { clearTimeout(minuteur); fin(); ko(new Error("réseau")); };
@@ -148,12 +159,14 @@
   }
   function extrait(x) {
     let arrete = false;
-    chercheExtrait(x).then((url) => {
-      if (arrete) return;
-      lecteur.src = url;
-      const p = lecteur.play();
-      if (p && p.catch) p.catch(() => window.Effets.toast("Touche « Réécouter » pour lancer la musique."));
-    }).catch(() => { if (!arrete) window.Effets.toast("La musique ne se charge pas. Vérifie ta connexion, puis touche « Réécouter »."); });
+    const lancer = (url) => lire(url).catch((e) => {
+      if (arrete || (e && e.name === "AbortError")) return;
+      window.Effets.toast(e && e.name === "NotAllowedError" ? "Touche « Réécouter » pour lancer la musique." : "Cette chanson ne se lit pas. Touche « Réécouter ».");
+    });
+    const connue = x.url || adressesExtraits[cleExtrait(x)];
+    if (connue) lancer(connue); // tout de suite, pendant le toucher : indispensable sur iPhone
+    else chercheExtrait(x).then((url) => { if (!arrete) lancer(url); })
+      .catch(() => { if (!arrete) window.Effets.toast("La musique ne se charge pas. Vérifie ta connexion, puis touche « Réécouter »."); });
     return { duree: 30, arreter: () => { arrete = true; try { lecteur.pause(); } catch (e) {} } };
   }
 
@@ -529,7 +542,8 @@
       const questions = c.questions || [];
       const duree = c.duree || 15;
       const zone = el("div");
-      const cle = `quiz-${etat.apercu ? "apercu-" : ""}${window.CalAPI.slugDepuisUrl()}-${etat.numero}-${etat.niveau}`;
+      // « version » dans le contenu : la changer remet à zéro une partie commencée sur le téléphone (pas encore envoyée).
+      const cle = `quiz-${etat.apercu ? "apercu-" : ""}${window.CalAPI.slugDepuisUrl()}-${etat.numero}-${etat.niveau}${c.version ? `-v${c.version}` : ""}`;
 
       if (etat.resolue) {
         const corr = etat.essais || [];
@@ -548,27 +562,31 @@
         zone.replaceChildren(el("p", { class: "chargement", text: "Correction…" }));
         outils.score({ reponses: partie.reponses, temps: partie.temps }).catch((e) => { zone.replaceChildren(message(e.message, "erreur")); });
       }
-      function question(i) {
-        if (i >= questions.length) { envoyer(); return; }
+      // ecouteLancee : la chanson de cette question, déjà lancée pendant le toucher de la réponse précédente.
+      function question(i, ecouteLancee) {
+        if (i >= questions.length) { if (ecouteLancee) ecouteLancee.arreter(); envoyer(); return; }
         const q = questions[i];
         const t0 = performance.now();
         let fait = false;
         const barre = el("div", { class: "barre-temps" }, el("div", { class: "remplissage" }));
-        const repondre = (val) => {
+        const repondre = (val, toucher) => {
           if (fait) return; fait = true;
           clearInterval(tic);
           if (ecoute) ecoute.arreter();
           partie.reponses[i] = val;
           partie.temps[i] = Math.min(duree, Math.round((performance.now() - t0) / 100) / 10);
           ecrireLocal(cle, partie);
-          setTimeout(() => question(i + 1), 250);
+          // Après un toucher, la chanson suivante démarre tout de suite, pendant ce toucher (sinon l'iPhone peut la bloquer).
+          const suivante = questions[i + 1];
+          const lancee = toucher && suivante && suivante.extrait ? extrait(suivante.extrait) : null;
+          setTimeout(() => question(i + 1, lancee), 250);
         };
         const tic = setInterval(() => {
           const ecoule = (performance.now() - t0) / 1000;
           barre.firstChild.style.width = `${Math.max(0, 100 - (ecoule / duree) * 100)}%`;
           if (ecoule >= duree) repondre("");
         }, 100);
-        let ecoute = null;
+        let ecoute = ecouteLancee || null;
         const rejouer = q.melodie || q.extrait ? el("button", { class: "btn secondaire", type: "button", text: "🔁 Réécouter" }) : null;
         const jouer = () => {
           if (ecoute) ecoute.arreter();
@@ -576,19 +594,20 @@
           ecoute = window.Effets.melodie(q.melodie, q.tempo);
           if (!ecoute.duree) window.Effets.toast("Le son ne marche pas sur ce téléphone.");
         };
-        if (rejouer) { rejouer.addEventListener("click", jouer); setTimeout(jouer, 150); }
+        if (rejouer) { rejouer.addEventListener("click", jouer); if (!ecoute) jouer(); }
         let reponse;
         if (q.choix && q.choix.length) {
-          reponse = el("div", { class: "quiz-choix" }, q.choix.map((ch) => el("button", { type: "button", text: ch, onclick: (e) => { e.currentTarget.classList.add("choisie"); repondre(ch); } })));
+          reponse = el("div", { class: "quiz-choix" }, q.choix.map((ch) => el("button", { type: "button", text: ch, onclick: (e) => { e.currentTarget.classList.add("choisie"); repondre(ch, true); } })));
         } else {
           const champ = el("input", { class: "champ", autocomplete: "off", placeholder: "Ta réponse", "aria-label": "Ta réponse" });
-          champ.addEventListener("keydown", (e) => { if (e.key === "Enter") repondre(champ.value); });
-          reponse = el("div", { class: "ligne-reponse" }, champ, el("button", { class: "btn", type: "button", text: "OK", onclick: () => repondre(champ.value) }));
+          champ.addEventListener("keydown", (e) => { if (e.key === "Enter") repondre(champ.value, true); });
+          reponse = el("div", { class: "ligne-reponse" }, champ, el("button", { class: "btn", type: "button", text: "OK", onclick: () => repondre(champ.value, true) }));
           setTimeout(() => champ.focus(), 50);
         }
         zone.replaceChildren(el("p", { class: "compteur-quiz", text: `Question ${i + 1} / ${questions.length}` }), barre,
           el("div", { class: "quiz-question" }, q.image ? el("img", { src: q.image, alt: "", class: "quiz-image" }) : null, el("div", { class: "q", text: q.q }), rejouer ? el("div", { class: "rangee centre", style: "margin:10px 0" }, rejouer) : null, reponse));
       }
+      precharger(); // adresses des extraits cherchées pendant la lecture de la consigne
       if (partie.reponses.length) {
         // Partie commencée puis fermée : on reprend là où elle s'est arrêtée (la question en cours est perdue).
         const suivante = partie.reponses.length;
