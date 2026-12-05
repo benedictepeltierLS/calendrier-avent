@@ -127,46 +127,86 @@
     } catch (e) { return Promise.reject(e); }
   }
   function debloquerSon() {
+    // iPhone (iOS 17 et plus) : la musique passe même si le téléphone est en mode silencieux.
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
     lire(SILENCE).catch(() => {});
     window.Effets.contexte();
   }
-  const cacheExtraits = {}, adressesExtraits = {};
-  const cleExtrait = (x) => `${x.artiste}|${x.titre}`;
-  function chercheExtrait(x) {
-    const cle = cleExtrait(x);
-    if (x.url) return Promise.resolve(x.url);
-    if (cacheExtraits[cle]) return cacheExtraits[cle];
-    const promesse = new Promise((ok, ko) => {
-      const nom = `cal_itunes_${Math.random().toString(36).slice(2)}`;
+  // Ligne d'état sous la question : où en est la chanson (pour comprendre ce qui bloque sur un téléphone).
+  let statutCourant = null;
+  const EN_LECTURE = "♪ En lecture… Rien entendu ? Monte le volume et enlève le mode silencieux.";
+  const etatSon = (texte) => { if (statutCourant) statutCourant.textContent = texte; };
+  // Branche la ligne d'état d'une question sur une chanson déjà lancée.
+  function brancherStatut(statut) { statutCourant = statut; etatSon(!lecteur.paused && !lecteur.src.startsWith("data:") ? EN_LECTURE : "♪ Recherche de la chanson…"); }
+  lecteur.addEventListener("playing", () => { if (!lecteur.src.startsWith("data:")) etatSon(EN_LECTURE); });
+  lecteur.addEventListener("waiting", () => etatSon("♪ Chargement de la chanson…"));
+
+  // Recherche d'un extrait de 30 secondes : iTunes d'abord, Deezer si iTunes ne répond pas.
+  function jsonp(adresse, delai) {
+    return new Promise((ok, ko) => {
+      const nom = `cal_son_${Math.random().toString(36).slice(2)}`;
       const s = document.createElement("script");
       const fin = () => { delete window[nom]; s.remove(); };
-      const minuteur = setTimeout(() => { fin(); ko(new Error("délai")); }, 8000);
-      window[nom] = (r) => {
-        clearTimeout(minuteur); fin();
-        const res = (r && r.results) || [];
-        const norme = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-        const bon = res.find((t) => t.previewUrl && norme(t.artistName).includes(norme(x.artiste)) && norme(t.trackName).includes(norme(x.titre).slice(0, 8)))
-          || res.find((t) => t.previewUrl && norme(t.artistName).includes(norme(x.artiste))) || res.find((t) => t.previewUrl);
-        if (bon) { adressesExtraits[cle] = bon.previewUrl; ok(bon.previewUrl); } else ko(new Error("introuvable"));
-      };
-      s.src = `https://itunes.apple.com/search?term=${encodeURIComponent(`${x.artiste} ${x.titre}`)}&media=music&entity=song&limit=10&country=FR&callback=${nom}`;
+      const minuteur = setTimeout(() => { fin(); ko(new Error("délai")); }, delai);
+      window[nom] = (r) => { clearTimeout(minuteur); fin(); ok(r); };
+      s.src = adresse + nom;
       s.onerror = () => { clearTimeout(minuteur); fin(); ko(new Error("réseau")); };
       document.head.appendChild(s);
     });
+  }
+  const norme = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  function meilleurResultat(res, artiste, titre, url) {
+    return (res.find((t) => url(t) && norme(artiste(t)).includes(norme(artiste.x)) && norme(titre(t)).includes(norme(titre.x).slice(0, 8)))
+      || res.find((t) => url(t) && norme(artiste(t)).includes(norme(artiste.x))) || res.find((t) => url(t)));
+  }
+  function chercheItunes(x) {
+    const terme = encodeURIComponent(`${x.artiste} ${x.titre}`);
+    return jsonp(`https://itunes.apple.com/search?term=${terme}&media=music&entity=song&limit=10&country=FR&callback=`, 6000).then((r) => {
+      const a = Object.assign((t) => t.artistName, { x: x.artiste }), t = Object.assign((u) => u.trackName, { x: x.titre });
+      const bon = meilleurResultat((r && r.results) || [], a, t, (u) => u.previewUrl);
+      if (!bon) throw new Error("introuvable"); return bon.previewUrl;
+    });
+  }
+  function chercheDeezer(x) {
+    const terme = encodeURIComponent(`${x.artiste} ${x.titre}`);
+    return jsonp(`https://api.deezer.com/search?q=${terme}&limit=10&output=jsonp&callback=`, 6000).then((r) => {
+      const a = Object.assign((t) => t.artist && t.artist.name, { x: x.artiste }), t = Object.assign((u) => u.title, { x: x.titre });
+      const bon = meilleurResultat((r && r.data) || [], a, t, (u) => u.preview);
+      if (!bon) throw new Error("introuvable"); return bon.preview;
+    });
+  }
+  const cacheExtraits = {}, adressesExtraits = {};
+  let deezerDabord = false; // devient vrai si les extraits iTunes ne se lisent pas sur ce téléphone
+  const cleExtrait = (x) => `${x.artiste}|${x.titre}`;
+  function chercheExtrait(x, deezerSeulement) {
+    const cle = cleExtrait(x) + (deezerSeulement || deezerDabord ? "|deezer" : "");
+    if (x.url && !deezerSeulement && !deezerDabord) return Promise.resolve(x.url);
+    if (cacheExtraits[cle]) return cacheExtraits[cle];
+    const promesse = (deezerSeulement || deezerDabord ? chercheDeezer(x) : chercheItunes(x).catch(() => chercheDeezer(x)))
+      .then((url) => { adressesExtraits[cle] = url; return url; });
     cacheExtraits[cle] = promesse;
     promesse.catch(() => { delete cacheExtraits[cle]; });
     return promesse;
   }
-  function extrait(x) {
-    let arrete = false;
+  // statut : la ligne d'état de la question (facultative).
+  function extrait(x, statut) {
+    let arrete = false, secours = false;
+    if (statut) statutCourant = statut;
+    const echec = (texte) => { if (!arrete) { etatSon(texte); window.Effets.toast(texte); } };
     const lancer = (url) => lire(url).catch((e) => {
       if (arrete || (e && e.name === "AbortError")) return;
-      window.Effets.toast(e && e.name === "NotAllowedError" ? "Touche « Réécouter » pour lancer la musique." : "Cette chanson ne se lit pas. Touche « Réécouter ».");
+      if (e && e.name === "NotAllowedError") { echec("Touche « Réécouter » pour lancer la musique."); return; }
+      // L'extrait ne se lit pas (adresse bloquée sur ce téléphone…) : on essaie celui de Deezer.
+      if (!secours) {
+        secours = true; deezerDabord = true; etatSon("♪ Recherche d'une autre version…");
+        chercheExtrait(x, true).then((u) => { if (!arrete) lancer(u); }).catch(() => echec("Cette chanson ne se lit pas sur ce téléphone."));
+      } else echec("Cette chanson ne se lit pas sur ce téléphone.");
     });
-    const connue = x.url || adressesExtraits[cleExtrait(x)];
+    const connue = (deezerDabord ? null : x.url) || adressesExtraits[cleExtrait(x) + (deezerDabord ? "|deezer" : "")];
+    etatSon("♪ Recherche de la chanson…");
     if (connue) lancer(connue); // tout de suite, pendant le toucher : indispensable sur iPhone
     else chercheExtrait(x).then((url) => { if (!arrete) lancer(url); })
-      .catch(() => { if (!arrete) window.Effets.toast("La musique ne se charge pas. Vérifie ta connexion, puis touche « Réécouter »."); });
+      .catch(() => echec("La musique ne se charge pas. Vérifie ta connexion, puis touche « Réécouter »."));
     return { duree: 30, arreter: () => { arrete = true; try { lecteur.pause(); } catch (e) {} } };
   }
 
@@ -578,7 +618,7 @@
           ecrireLocal(cle, partie);
           // Après un toucher, la chanson suivante démarre tout de suite, pendant ce toucher (sinon l'iPhone peut la bloquer).
           const suivante = questions[i + 1];
-          const lancee = toucher && suivante && suivante.extrait ? extrait(suivante.extrait) : null;
+          const lancee = toucher && suivante && suivante.extrait ? extrait(suivante.extrait) : null; // sa ligne d'état est branchée à l'affichage
           setTimeout(() => question(i + 1, lancee), 250);
         };
         const tic = setInterval(() => {
@@ -587,10 +627,12 @@
           if (ecoule >= duree) repondre("");
         }, 100);
         let ecoute = ecouteLancee || null;
+        const statut = q.extrait ? el("p", { class: "statut-son", role: "status" }) : null;
+        if (ecouteLancee && statut) brancherStatut(statut);
         const rejouer = q.melodie || q.extrait ? el("button", { class: "btn secondaire", type: "button", text: "🔁 Réécouter" }) : null;
         const jouer = () => {
           if (ecoute) ecoute.arreter();
-          if (q.extrait) { ecoute = extrait(q.extrait); return; }
+          if (q.extrait) { ecoute = extrait(q.extrait, statut); return; }
           ecoute = window.Effets.melodie(q.melodie, q.tempo);
           if (!ecoute.duree) window.Effets.toast("Le son ne marche pas sur ce téléphone.");
         };
@@ -605,7 +647,7 @@
           setTimeout(() => champ.focus(), 50);
         }
         zone.replaceChildren(el("p", { class: "compteur-quiz", text: `Question ${i + 1} / ${questions.length}` }), barre,
-          el("div", { class: "quiz-question" }, q.image ? el("img", { src: q.image, alt: "", class: "quiz-image" }) : null, el("div", { class: "q", text: q.q }), rejouer ? el("div", { class: "rangee centre", style: "margin:10px 0" }, rejouer) : null, reponse));
+          el("div", { class: "quiz-question" }, q.image ? el("img", { src: q.image, alt: "", class: "quiz-image" }) : null, el("div", { class: "q", text: q.q }), rejouer ? el("div", { class: "rangee centre", style: "margin:10px 0" }, rejouer) : null, statut, reponse));
       }
       precharger(); // adresses des extraits cherchées pendant la lecture de la consigne
       if (partie.reponses.length) {

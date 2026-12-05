@@ -583,6 +583,7 @@ img { max-width: 100%; display: block; }
 
 .quiz-question { margin: 14px 0; }
 .quiz-question .q { font-weight: 700; margin-bottom: 8px; }
+.statut-son { text-align: center; font-size: 0.85rem; opacity: 0.8; margin: -4px 0 10px; min-height: 1.3em; }
 .quiz-choix { display: grid; gap: 6px; }
 .quiz-choix button {
   text-align: left;
