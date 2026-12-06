@@ -20,10 +20,10 @@
   const BASES = {
     id: "bases", titre: "Pour commencer", intro: "Les informations générales du calendrier.",
     champs: [
-      { id: "votre_prenom", type: "texte", label: "Votre prénom", aide: "Tel qu'il apparaîtra dans les messages du calendrier.", requis: true },
-      { id: "son_prenom", type: "texte", label: "Le prénom de votre chérie", requis: true },
-      { id: "surnom", type: "texte", label: "Le petit nom que vous lui donnez", aide: "Facultatif. Nous l'utiliserons dans les textes des jeux." },
-      { id: "contact", type: "texte", label: "Votre e-mail ou votre téléphone", aide: "Pour vous envoyer le lien du calendrier et vous poser une question si besoin.", requis: true },
+      { id: "votre_prenom", type: "texte", label: "Ton prénom", aide: "Tel qu'il apparaîtra dans les messages du calendrier.", requis: true },
+      { id: "son_prenom", type: "texte", label: "Le prénom de ta chérie", requis: true },
+      { id: "surnom", type: "texte", label: "Le petit nom que tu lui donnes", aide: "Facultatif. Nous l'utiliserons dans les textes des jeux." },
+      { id: "contact", type: "texte", label: "Ton e-mail ou ton téléphone", aide: "Pour t'envoyer le lien du calendrier et te poser une question si besoin.", requis: true },
       { id: "titre", type: "texte", label: "Le titre du calendrier", aide: "Facultatif. Par exemple « Mon amour d'Avent » ou « 24 jours pour toi ». Sinon, nous en proposons un." },
       { id: "debut", type: "date", label: "Le jour où s'ouvre la première case", aide: "En général le 1er décembre. Une case s'ouvre ensuite chaque jour pendant 24 jours.", requis: true },
       { id: "heure", type: "heure", label: "L'heure d'ouverture des cases", aide: "Par exemple 7 h, pour la découvrir au réveil." },
@@ -31,7 +31,7 @@
       { id: "ton", type: "choix", label: "Le ton des textes", requis: true, options: [
         "Tendre et romantique", "Drôle et complice", "Un peu coquin (toujours suggéré, jamais cru)"] },
       { id: "apparence", type: "choix", label: "L'apparence du calendrier", options: [
-        "Nuit d'hiver : bleu nuit, or et neige", "Botanique : papier crème, portes vert sapin", "Botanique avec un petit chat", "Choisissez pour moi"] },
+        "Nuit d'hiver : bleu nuit, or et neige", "Botanique : papier crème, portes vert sapin", "Botanique avec un petit chat", "Choisis pour moi"] },
       { id: "fond", type: "photo", label: "Une photo en fond d'écran", aide: "Facultatif. Une jolie photo d'elle ou de vous deux, en hauteur de préférence. Sinon, le décor de l'apparence choisie." },
       { id: "telephone", type: "choix", label: "Elle jouera surtout sur", options: ["iPhone", "Téléphone Android", "Ordinateur", "Je ne sais pas"] },
     ],
@@ -40,20 +40,20 @@
   const CASES = [
     { n: 1, titre: "Le mot gelé", jeu: "Un mot est pris dans la glace : elle propose des mots, les lettres bien placées deviennent dorées, comme au Motus.",
       champs: [
-        { id: "c01_mot", type: "texte", label: "Le mot à deviner (5 à 10 lettres)", aide: "Un mot qui compte pour vous deux : le nom de votre premier restaurant, de votre ville de rencontre, un surnom…", requis: true, max: 10 },
+        { id: "c01_mot", type: "texte", label: "Le mot à deviner (5 à 10 lettres)", aide: "Un mot qui compte pour vous deux : le nom de votre premier restaurant, de la ville de votre rencontre, un surnom…", requis: true, max: 10 },
         { id: "c01_def", type: "texte", label: "Une petite définition ou un indice", aide: "Une phrase qu'elle seule peut comprendre. Exemple : « Là où tout a commencé ! »" },
       ] },
-    { n: 2, titre: "Le memory de nous deux", jeu: "Elle retourne les cartes deux par deux pour reformer 8 paires de vos photos, contre la montre.",
+    { n: 2, titre: "Le memory de nous deux", jeu: "Elle retourne les cartes deux par deux pour reformer 8 paires de tes photos, contre la montre.",
       champs: [{ id: "c02", type: "photos", n: 8, label: "8 photos de vous deux (ou d'elle)", aide: "8 photos différentes, de préférence avec des visages bien visibles. Elles seront recadrées en carré.", requis: true }] },
-    { n: 3, titre: "Le message codé", jeu: "Chaque lettre de votre message est remplacée par un symbole : elle doit le décoder.",
+    { n: 3, titre: "Le message codé", jeu: "Chaque lettre de ton message est remplacée par un symbole : elle doit le décoder.",
       champs: [
-        { id: "c03_phrase", type: "texte", label: "Votre message secret (60 caractères au plus)", aide: "Exemple : « J'ai hâte de passer Noël avec toi ».", requis: true, max: 60 },
+        { id: "c03_phrase", type: "texte", label: "Ton message secret (60 caractères au plus)", aide: "Exemple : « J'ai hâte de passer Noël avec toi ».", requis: true, max: 60 },
         { id: "c03_indice", type: "texte", label: "Un indice pour l'aider", aide: "Facultatif. Exemple : « Ce que je pense chaque matin… »" },
       ] },
     { n: 4, titre: "Le quiz chrono", jeu: "10 questions à 4 choix, 15 secondes chacune, sur un thème qu'elle connaît par cœur.",
       champs: [
         { id: "c04_theme", type: "texte", label: "Le thème du quiz", aide: "Sa ville, sa région, son pays d'origine, sa série préférée, son sport, sa passion…", requis: true },
-        { id: "c04_questions", type: "lignes", n: 10, label: "Vos questions, si vous voulez les écrire", aide: "Facultatif : sinon nous écrivons les 10 questions sur le thème choisi.",
+        { id: "c04_questions", type: "lignes", n: 10, label: "Tes questions, si tu veux les écrire", aide: "Facultatif : sinon nous écrivons les 10 questions sur le thème choisi.",
           colonnes: [{ id: "q", label: "Question" }, { id: "bonne", label: "Bonne réponse" }, { id: "fausses", label: "3 fausses réponses (facultatif)" }] },
       ] },
     { n: 5, titre: "Les trois cadenas du voyage", jeu: "Un petit escape game : trois devinettes, trois cadenas, et à chaque cadenas ouvert, une photo de vous dévoilée.",
@@ -67,15 +67,15 @@
       champs: [{ id: "c07", type: "lignes", n: 8, label: "Des mots de votre histoire à transformer en rébus",
         aide: "Facultatif : le nom de votre animal, de votre rue, votre plat préféré, un lieu… Sinon nous choisissons des mots d'amour et de Noël.",
         colonnes: [{ id: "mot", label: "Mot ou expression" }] }] },
-    { n: 8, titre: "L'enquête : qui a volé mon cœur ?", jeu: "Une grille de logique : avec les indices, elle doit trouver le coupable parmi 5 suspects… et c'est vous !",
+    { n: 8, titre: "L'enquête : qui a volé mon cœur ?", jeu: "Une grille de logique : avec les indices, elle doit trouver le coupable parmi 5 suspects… et c'est toi !",
       champs: [
         { id: "c08_rivaux", type: "lignes", n: 4, label: "4 autres suspects", aide: "Ses coups de cœur de célébrités (acteurs, chanteurs, sportifs) ou des personnages de séries qu'elle adore.", requis: true,
           colonnes: [{ id: "nom", label: "Nom" }] },
-        { id: "c08_details", type: "long", label: "Quelques détails sur vous deux", aide: "Facultatif : lieu de votre premier rendez-vous, votre petit défaut, votre plus belle bêtise… Ils serviront d'indices." },
+        { id: "c08_details", type: "long", label: "Quelques détails sur vous deux", aide: "Facultatif : lieu de votre premier rendez-vous, ton petit défaut, ta plus belle bêtise… Ils serviront d'indices." },
       ] },
     { n: 9, titre: "Blind test de vos chansons", jeu: "10 extraits de musique : elle doit retrouver le bon titre le plus vite possible.",
       champs: [{ id: "c09", type: "lignes", n: 10, requis: true, label: "10 chansons de votre histoire",
-        aide: "Votre chanson, celle de votre premier slow, ses préférées… Indiquez bien le titre et l'artiste.",
+        aide: "Votre chanson, celle de votre premier slow, ses préférées… Indique bien le titre et l'artiste.",
         colonnes: [{ id: "titre", label: "Titre", requis: true }, { id: "artiste", label: "Artiste", requis: true }] }] },
     { n: 10, titre: "Le Simon des clochettes", jeu: "Un jeu de mémoire : répéter une mélodie de clochettes qui s'allonge à chaque tour.", rien: true },
     { n: 11, titre: "Le sudoku", jeu: "Une grille de sudoku à remplir.", rien: true },
@@ -86,13 +86,13 @@
       ] },
     { n: 13, titre: "Le coffre à code en photos", jeu: "Le coffre s'ouvre avec un code de 5 photos parmi 7, à deviner comme au Mastermind.",
       champs: [
-        { id: "c13", type: "photos", n: 7, label: "7 petites photos de visages", aide: "Vous, elle, vos amis, votre famille, vos animaux… 7 visages différents, recadrés en rond.", requis: true },
+        { id: "c13", type: "photos", n: 7, label: "7 petites photos de visages", aide: "Toi, elle, vos amis, votre famille, vos animaux… 7 visages différents, recadrés en rond.", requis: true },
         { id: "c13_titre", type: "texte", label: "Un nom pour le coffre", aide: "Facultatif. Exemple : « Le coffre de la bande »." },
       ] },
     { n: 14, titre: "Les mots croisés", jeu: "Une grille de mots croisés sur son métier ou sa passion.",
       champs: [
         { id: "c14_theme", type: "texte", label: "Son métier ou sa passion", requis: true },
-        { id: "c14_mots", type: "long", label: "Des mots de ce domaine, si vous en avez", aide: "Facultatif : nous écrivons la grille et les définitions." },
+        { id: "c14_mots", type: "long", label: "Des mots de ce domaine, si tu en as", aide: "Facultatif : nous écrivons la grille et les définitions." },
       ] },
     { n: 15, titre: "Les 7 différences", jeu: "Deux versions d'une même photo : elle doit trouver les 7 différences, contre la montre.",
       champs: [{ id: "c15_photo", type: "photo", label: "Une photo pleine de détails", aide: "Une photo de groupe, une pièce de la maison, un paysage… Nous faisons nous-mêmes les retouches.", requis: true }] },
@@ -113,12 +113,12 @@
     { n: 22, titre: "Répliques cultes", jeu: "10 répliques de films : elle doit retrouver le bon film.",
       champs: [
         { id: "c22_epoque", type: "choix", label: "Quels films ?", requis: true, options: ["Années 80", "Années 90", "Années 2000", "Comédies françaises", "Films romantiques", "Ses films préférés (liste ci-dessous)"] },
-        { id: "c22_films", type: "long", label: "Ses films préférés", aide: "Seulement si vous avez choisi « Ses films préférés »." },
+        { id: "c22_films", type: "long", label: "Ses films préférés", aide: "Seulement si tu as choisi « Ses films préférés »." },
       ] },
     { n: 23, titre: "Les flèches de Cupidon", jeu: "Des cœurs sortent de la neige : elle doit toucher les cœurs fléchés de Cupidon, mais surtout pas les cœurs brisés !", rien: true },
-    { n: 24, titre: "La grande finale", jeu: "Chaque jeu gagné lui a donné un flocon avec une ou deux lettres. Le 24, elle remet toutes les lettres dans l'ordre et découvre votre message secret.",
+    { n: 24, titre: "La grande finale", jeu: "Chaque jeu gagné lui a donné un flocon avec une ou deux lettres. Le 24, elle remet toutes les lettres dans l'ordre et découvre ton message secret.",
       champs: [
-        { id: "c24_phrase", type: "texte", label: "Votre phrase secrète (20 à 45 lettres)", aide: "Exemple : « Je t'aime plus que tout, ma chérie ». Si vous offrez un vrai cadeau, la phrase peut dire où il est caché.", requis: true, max: 60 },
+        { id: "c24_phrase", type: "texte", label: "Ta phrase secrète (20 à 45 lettres)", aide: "Exemple : « Je t'aime plus que tout, ma chérie ». Si tu offres un vrai cadeau, la phrase peut dire où il est caché.", requis: true, max: 60 },
         { id: "c24_photo", type: "photo", label: "Une dernière photo, affichée à la fin", aide: "Facultatif. Votre plus belle photo ensemble." },
         { id: "c24_message", type: "long", label: "Un dernier mot pour elle", aide: "Facultatif. Affiché sous la photo, à la toute fin du calendrier." },
       ] },
@@ -180,7 +180,7 @@
         }
         ok(data);
       };
-      img.onerror = () => { URL.revokeObjectURL(url); ko(new Error("Ce fichier n'est pas une image lisible. Essayez une photo en JPEG ou PNG.")); };
+      img.onerror = () => { URL.revokeObjectURL(url); ko(new Error("Ce fichier n'est pas une image lisible. Essaie une photo en JPEG ou PNG.")); };
       img.src = url;
     });
   }
@@ -210,7 +210,7 @@
     clearTimeout(minuteur);
     enCours = enCours.then(() => rpc("q_enregistrer", { p_code: code, p_reponses: reponses }))
       .then(() => dire("✓ Enregistré", "ok"))
-      .catch((e) => dire(`Pas enregistré : ${e.message} Vos réponses restent sur cet appareil, réessai automatique.`, "erreur"))
+      .catch((e) => dire(`Pas enregistré : ${e.message} Tes réponses restent sur cet appareil, réessai automatique.`, "erreur"))
       .then(() => { if (etat.classList.contains("erreur")) minuteur = setTimeout(sauver, 8000); });
     return enCours;
   }
@@ -384,11 +384,11 @@
   function afficher(libelle) {
     const intro = el("section", { class: "bloc accueil" },
       el("h2", { text: libelle ? fr(libelle) : "Bienvenue !" }),
-      el("p", { text: fr("Chaque jour du 1er au 24 décembre, votre chérie ouvrira une case et découvrira un jeu préparé avec vos souvenirs : quiz, énigmes, photos, chansons... Chaque jeu gagné lui donne une lettre, et le 24, toutes les lettres forment votre message secret.") }),
+      el("p", { text: fr("Chaque jour du 1er au 24 décembre, ta chérie ouvrira une case et découvrira un jeu préparé avec vos souvenirs : quiz, énigmes, photos, chansons... Chaque jeu gagné lui donne une lettre, et le 24, toutes les lettres forment ton message secret.") }),
       el("ul", {},
-        el("li", { text: fr("Comptez 45 minutes environ. Vos réponses s'enregistrent toutes seules : vous pouvez vous arrêter et revenir avec le même lien, même sur un autre appareil.") }),
-        el("li", { text: fr("Les réponses marquées « obligatoire » nous sont nécessaires. Pour le reste, si vous ne savez pas, laissez vide : nous nous en chargeons.") }),
-        el("li", { text: fr("Vos photos sont réduites avant l'envoi et ne servent qu'à votre calendrier. Elle ne verra rien avant le premier jour.") })));
+        el("li", { text: fr("Compte 45 minutes environ. Tes réponses s'enregistrent toutes seules : tu peux t'arrêter et revenir avec le même lien, même sur un autre appareil.") }),
+        el("li", { text: fr("Les réponses marquées « obligatoire » nous sont nécessaires. Pour le reste, si tu ne sais pas, laisse vide : nous nous en chargeons.") }),
+        el("li", { text: fr("Tes photos sont réduites avant l'envoi et ne servent qu'à ton calendrier. Elle ne verra rien avant le premier jour.") })));
     const sommaire = el("nav", { class: "bloc sommaire", "aria-label": "Sommaire" },
       el("h2", { text: "Sommaire" }),
       el("ol", { class: "liste-sommaire" },
@@ -399,13 +399,13 @@
     const msgEnvoi = el("p", { class: "aide", role: "status" });
     envoi.addEventListener("click", async () => {
       const manquants = blocs().filter((b) => !blocComplet(b)).map((b) => b.n ? `case ${b.n}` : b.titre.toLowerCase());
-      if (manquants.length && !confirm(fr(`Il manque encore des réponses obligatoires (${manquants.join(", ")}). Envoyer quand même ? Vous pourrez compléter ensuite avec le même lien.`))) return;
+      if (manquants.length && !confirm(fr(`Il manque encore des réponses obligatoires (${manquants.join(", ")}). Envoyer quand même ? Tu pourras compléter ensuite avec le même lien.`))) return;
       envoi.disabled = true;
       try {
         await sauver();
         await rpc("q_envoyer", { p_code: code });
         statut = "envoye";
-        msgEnvoi.textContent = fr("Merci ! Votre questionnaire est bien envoyé. Nous préparons le calendrier et revenons vers vous très vite. Vous pouvez encore modifier vos réponses avec ce lien jusqu'à ce que nous commencions.");
+        msgEnvoi.textContent = fr("Merci ! Ton questionnaire est bien envoyé. Nous préparons le calendrier et revenons vers toi très vite. Tu peux encore modifier tes réponses avec ce lien jusqu'à ce que nous commencions.");
         msgEnvoi.className = "aide merci";
       } catch (e) { msgEnvoi.textContent = fr(`L'envoi n'a pas marché : ${e.message}`); }
       envoi.disabled = false;
@@ -418,15 +418,15 @@
         el("h3", {}, el("span", { class: "num", text: String(c.n) }), fr(c.titre)))),
       section(FIN, el("h2", { text: FIN.titre })),
       el("section", { class: "bloc envoi" }, envoi, msgEnvoi,
-        statut === "envoye" ? el("p", { class: "aide", text: "Déjà envoyé une fois : vos nouvelles modifications sont aussi enregistrées." }) : null));
+        statut === "envoye" ? el("p", { class: "aide", text: "Déjà envoyé une fois : tes nouvelles modifications sont aussi enregistrées." }) : null));
     majAvancement();
   }
 
   async function demarrer() {
     if (!code) {
       dire("Lien incomplet", "erreur");
-      contenu.replaceChildren(el("section", { class: "bloc" }, el("h2", { text: "Il manque votre code" }),
-        el("p", { text: fr("Ouvrez le lien complet que vous avez reçu (il se termine par ?q= suivi de votre code).") })));
+      contenu.replaceChildren(el("section", { class: "bloc" }, el("h2", { text: "Il manque ton code" }),
+        el("p", { text: fr("Ouvre le lien complet que tu as reçu (il se termine par ?q= suivi de ton code).") })));
       return;
     }
     try {
@@ -442,7 +442,7 @@
       if (d.statut === "verrouille") {
         dire("Questionnaire clos");
         contenu.replaceChildren(el("section", { class: "bloc" }, el("h2", { text: "Merci !" }),
-          el("p", { text: fr("Votre calendrier est en préparation : le questionnaire ne peut plus être modifié. Pour un changement, écrivez-nous.") })));
+          el("p", { text: fr("Ton calendrier est en préparation : le questionnaire ne peut plus être modifié. Pour un changement, écris-nous.") })));
         return;
       }
       dire(statut === "envoye" ? "✓ Envoyé, modifiable" : "✓ Prêt", "ok");
