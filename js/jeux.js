@@ -1568,6 +1568,8 @@
       const restant = etat.tentatives_max - etat.tentatives;
       const FLAMME = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#fd297b"/><stop offset=".5" stop-color="#ff5864"/><stop offset="1" stop-color="#ff8f4f"/></linearGradient></defs><path fill="url(#g)" d="M33 4c2 10-3 15-7 20-3 4-5 3-6-1-6 6-10 14-10 22 0 11 10 17 22 17s22-6 22-18C54 27 41 18 33 4z"/></svg>`);
       const COEURS = c.coeurs || ["❤️", "💖", "💘", "💕"];
+      // Variante possible : c.cible (émoji à toucher à la place de la flamme), c.titre, c.compteur (émoji du score).
+      const CIBLE = c.cible || null, PUCE = c.compteur || "🔥";
       const malus = c.malus === undefined ? 2 : c.malus;
       function accueil() {
         const parts = [];
@@ -1581,9 +1583,9 @@
         const n = 9;
         let score = 0, serie = 0, fini = false;
         const MOTS = c.mots || ["Next !", "Bye !", "Au suivant !", "Ciao !", "Swipe !", "Dégage !", "Ouste !", "+1"];
-        const compteur = el("span", { class: "taupe-puce", text: "🔥 0" });
+        const compteur = el("span", { class: "taupe-puce", text: `${PUCE} 0` });
         const chrono = el("span", { class: "taupe-puce", text: "⏱ 45 s" });
-        const info = el("div", { class: "taupe-barre" }, compteur, el("span", { class: "taupe-titre", text: "Tape les flammes !" }), chrono);
+        const info = el("div", { class: "taupe-barre" }, compteur, el("span", { class: "taupe-titre", text: c.titre || "Tape les flammes !" }), chrono);
         function bulle(t, texte, classe) {
           const b = el("span", { class: `taupe-bulle ${classe}`, text: texte });
           t.trou.appendChild(b);
@@ -1607,7 +1609,7 @@
           t.type = type;
           t.fin = maintenant + (1150 - 550 * f) * (0.8 + Math.random() * 0.4);
           t.cible.className = `taupe-cible sort ${type}`;
-          if (type === "flamme") { t.cible.replaceChildren(el("img", { src: FLAMME, alt: "", draggable: "false" })); t.cible.setAttribute("aria-label", "Flamme"); }
+          if (type === "flamme") { t.cible.replaceChildren(CIBLE ? el("span", { text: CIBLE }) : el("img", { src: FLAMME, alt: "", draggable: "false" })); t.cible.setAttribute("aria-label", CIBLE ? "Cible" : "Flamme"); }
           else { t.cible.replaceChildren(el("span", { text: COEURS[Math.floor(Math.random() * COEURS.length)] })); t.cible.setAttribute("aria-label", "Cœur"); }
         }
         for (const t of trous) {
@@ -1643,7 +1645,7 @@
             prochain = maintenant + (720 - 380 * f) * (0.7 + Math.random() * 0.6);
           }
           const reste = Math.max(0, Math.ceil((duree - ecoule) / 1000));
-          compteur.textContent = `🔥 ${score}`;
+          compteur.textContent = `${PUCE} ${score}`;
           chrono.textContent = `⏱ ${reste} s`;
           chrono.classList.toggle("urgent", reste <= 10);
           if (ecoule >= duree) {
