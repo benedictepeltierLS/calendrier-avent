@@ -1,4 +1,4 @@
-Illustrations (1 à 15, et c1 à c9 pour le Chalendrier) : Fluent Emoji (style 3D) de Microsoft, via le paquet npm @lobehub/fluent-emoji-3d 1.1.0.
+Illustrations (1 à 15, c1 à c9 pour le Chalendrier, h1 à h18 pour le calendrier d’Hélène) : Fluent Emoji (style 3D) de Microsoft, via le paquet npm @lobehub/fluent-emoji-3d 1.1.0.
 Licence MIT — Copyright (c) Microsoft Corporation.
 https://github.com/microsoft/fluentui-emoji
 
