@@ -519,7 +519,8 @@
         const peutDeposer = ph.je_depose !== false;
         const qui = (ph.deposeurs || []).join(" ou ");
         let consigne;
-        if (!ph.image && !peutDeposer) consigne = `${qui ? `${qui} n’a` : "Personne n’a"} pas encore déposé la photo. Elle apparaîtra ici\u00a0: tu pourras la comparer à l’originale et la valider.`;
+        if (!ph.image && !peutDeposer && etat.moi && etat.moi.test) consigne = "Mode test\u00a0: la photo se dépose dans l’autre niveau (celui de la personne qui prend la photo). Reviens ensuite ici pour la comparer et la valider.";
+        else if (!ph.image && !peutDeposer) consigne = `${qui ? `${qui} n’a` : "Personne n’a"} pas encore déposé la photo. Elle apparaîtra ici\u00a0: tu pourras la comparer à l’originale et la valider.`;
         else if (!ph.image) consigne = ph.commune ? "Défi relevé\u202f? Dépose ici la photo du groupe. Elle apparaîtra dans la case de chacun pour la comparer et la valider."
           : ph.je_valide ? "Défi relevé\u202f? Dépose ta photo ici, puis compare-la à l’originale et valide-la."
           : "Défi relevé\u202f? Dépose ta photo ici\u00a0: l’organisatrice la verra dans son espace et validera tes points.";
