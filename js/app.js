@@ -516,13 +516,16 @@
           } catch (e) { msg.className = "message erreur"; msg.textContent = e.message; valider.disabled = false; }
         });
 
+        const peutDeposer = ph.je_depose !== false;
+        const qui = (ph.deposeurs || []).join(" ou ");
         let consigne;
-        if (!ph.image) consigne = ph.commune ? "Défi relevé\u202f? Dépose ici la photo du groupe. Elle apparaîtra dans la case de chacun pour la comparer et la valider."
+        if (!ph.image && !peutDeposer) consigne = `${qui ? `${qui} n’a` : "Personne n’a"} pas encore déposé la photo. Elle apparaîtra ici\u00a0: tu pourras la comparer à l’originale et la valider.`;
+        else if (!ph.image) consigne = ph.commune ? "Défi relevé\u202f? Dépose ici la photo du groupe. Elle apparaîtra dans la case de chacun pour la comparer et la valider."
           : ph.je_valide ? "Défi relevé\u202f? Dépose ta photo ici, puis compare-la à l’originale et valide-la."
           : "Défi relevé\u202f? Dépose ta photo ici\u00a0: l’organisatrice la verra dans son espace et validera tes points.";
         else if (ph.je_valide && !ph.j_ai_valide) consigne = original ? "Compare la photo à l’originale avec le curseur, puis valide-la si tout y est." : "Regarde bien la photo, puis valide-la si tout y est.";
         else if (ph.je_valide) consigne = ph.commune ? "Tu as validé la photo ✓" : "Tu as validé ta photo ✓";
-        else consigne = ph.commune ? "La photo est déposée. Chacun la compare et la valide dans sa case." : "Ta photo est bien arrivée. L’organisatrice va la regarder et valider tes points.";
+        else consigne = ph.commune ? `La photo est déposée. ${(() => { const n = (ph.valideurs || []).map((x) => x.prenom); return n.length > 1 ? `${n.slice(0, -1).join(", ")} et ${n[n.length - 1]} la comparent et la valident` : n.length ? `${n[0]} la compare et la valide` : "Chacun la compare et la valide"; })()} dans sa case.` : "Ta photo est bien arrivée. L’organisatrice va la regarder et valider tes points.";
 
         bloc.replaceChildren(...[
           el("p", { class: "consigne", style: "margin:0 0 10px", text: consigne }),
@@ -530,7 +533,7 @@
           ph.image ? el("p", { class: "consigne centre-texte", style: "margin:8px 0 0", text: `Déposée${ph.commune && ph.auteur && !ph.par_moi ? ` par ${ph.auteur}` : ""} ${quand(ph.envoyee_at)}` }) : null,
           ph.commune && (ph.valideurs || []).length ? el("ul", { class: "valideurs", "aria-label": "Validations" },
             ph.valideurs.map((x) => el("li", { class: x.valide ? "ok" : null, text: `${x.valide ? "✓ " : ""}${x.prenom}` }))) : null,
-          entree, el("div", { class: "actions" }, valider, envoyer), msg].filter(Boolean));
+          peutDeposer ? entree : null, el("div", { class: "actions" }, valider, peutDeposer ? envoyer : null), msg].filter(Boolean));
       };
       if (photoDefi === undefined) {
         bloc.append(el("p", { class: "consigne", style: "margin:0", text: "…" }));
