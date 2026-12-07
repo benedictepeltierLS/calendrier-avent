@@ -250,7 +250,7 @@
         if (suite) { x = cartes[k % cartes.length]; k++; }
         else { if (!pioche.length) pioche = hasard(cartes); x = pioche.pop(); k++; }
         const o = typeof x === "string" ? { texte: x } : x;
-        carte.replaceChildren(o.type ? el("div", { class: "etiquette", text: o.type }) : null, el("p", { class: "texte-jeu", text: o.texte }));
+        carte.replaceChildren(o.type ? el("div", { class: "etiquette", text: o.type }) : "", el("p", { class: "texte-jeu", text: o.texte }));
         carte.classList.remove("nouvelle"); void carte.offsetWidth; carte.classList.add("nouvelle");
         compteur.textContent = suite ? `${Math.min(k, cartes.length)} sur ${cartes.length}` : "";
         if (suite && k >= cartes.length) { bouton.disabled = true; bouton.textContent = t.fin || "C’était la dernière\u202f!"; }
@@ -1736,7 +1736,7 @@
         haut.addEventListener("click", () => choisir(true));
         bas.addEventListener("click", () => choisir(false));
         table.replaceChildren(carte(paquet[0]), carte(null));
-        zone.replaceChildren(info, table, el("div", { class: "rangee centre" }, haut, bas), msg, tenue.length ? liste : null);
+        zone.replaceChildren(info, table, el("div", { class: "rangee centre" }, haut, bas), msg, tenue.length ? liste : "");
         majInfo(); voir(zone);
       }
       accueil();

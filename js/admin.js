@@ -417,7 +417,7 @@
       el("div", {}, el("p", { class: "jour", text: `Aperçu ${NIVEAUX[niveau] || niveau} · case ${c.numero}` }), el("h2", { text: c.titre })),
       el("button", { class: "bouton-icone", type: "button", "aria-label": "Fermer", text: "✕", onclick: fermer })),
       zone,
-      c.type_score === "enigme" ? el("div", { class: "ligne-reponse" }, champ, tester) : null,
+      c.type_score === "enigme" ? el("div", { class: "ligne-reponse" }, champ, tester) : "",
       info,
       el("p", { class: "consigne", text: `Solution : ${resumeSolution(c, v)}` }));
     rendre();

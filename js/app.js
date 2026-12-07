@@ -279,7 +279,7 @@
         zone.replaceChildren(
           el("p", { class: "etiquette-cadeau", text: "🎁 Ta surprise" }),
           el("p", { class: "cadeau-message", text: s.message }),
-          s.image ? el("img", { class: "cadeau-image", src: s.image, alt: "" }) : null,
+          s.image ? el("img", { class: "cadeau-image", src: s.image, alt: "" }) : "",
           el("button", { class: "btn plein", type: "button", text: "Merci !", onclick: fermer }));
       }, 700);
     });
@@ -404,8 +404,8 @@
         barre, legende,
         el("p", { class: "texte-jeu", style: "margin-top:12px", text: prochain ? `Encore ${pts(prochain.points - total)} pour « ${prochain.nom} ».` : (paliers.length ? "Tous les paliers sont atteints. Bravo !" : "") })),
       etat.classement ? el("div", { class: "bloc" }, el("p", { class: "etiquette-bloc", text: "Les scores de la famille" }),
-        el("ol", { class: "classement" }, etat.classement.map((x) => el("li", { class: x.prenom === etat.moi.prenom ? "moi" : null }, el("span", { text: x.prenom }), el("strong", { text: fmtNombre.format(x.total) }))))) : null,
-      etat.flocons === false ? null : el("div", { class: "bloc" }, el("p", { class: "etiquette-bloc", text: "Mes flocons" }),
+        el("ol", { class: "classement" }, etat.classement.map((x) => el("li", { class: x.prenom === etat.moi.prenom ? "moi" : null }, el("span", { text: x.prenom }), el("strong", { text: fmtNombre.format(x.total) }))))) : "",
+      etat.flocons === false ? "" : el("div", { class: "bloc" }, el("p", { class: "etiquette-bloc", text: "Mes flocons" }),
         el("p", { class: "consigne", text: "Chaque jeu terminé donne un flocon et sa lettre. Garde-les précieusement : ils serviront le 24." }),
         el("div", { class: "flocons" }, lettres.map((c) => el("div", { class: `flocon ${c.lettre ? "gagne" : ""}`, title: `Case ${c.numero}` },
           el("span", { class: "lettre-flocon", text: c.lettre || "❄" }), el("span", { class: "jour-flocon", text: c.numero }))))),
@@ -597,7 +597,7 @@
           E.toast("Jeu remis à zéro.");
         } catch (e) { E.toast(e.message); }
         b.disabled = false;
-      } })) : null);
+      } })) : "");
     rafraichir();
   }
 
