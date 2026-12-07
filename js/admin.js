@@ -109,7 +109,38 @@
   const photoDe = (joueurId, numero) => (donnees.photos || []).find((f) => f.joueur_id === joueurId && f.numero === numero);
   const fmtHeureCourte = (iso) => fmt.format(new Date(iso)).replace(/(\d+):(\d+)/, (m, h, mn) => `à ${h}\u00a0h\u00a0${mn}`).replace(/ à à /, " à ");
 
-  // Regarder la photo d’un défi, l’enregistrer et valider les points.
+  // Une case où le joueur dépose sa photo (contenu.envoi_photo sur l’un des niveaux).
+  const defiPhoto = (c) => (c.variantes || []).some((v) => (v.contenu || {}).envoi_photo);
+  const aValider = (c) => (donnees.photos || []).filter((f) => f.numero === c.numero && !((progres(f.joueur_id, c.numero) || {}).resolue_at));
+
+  // La photo reçue posée sur la photo d’origine : fondu ou rideau avec le curseur, ou l’une sous l’autre.
+  function comparateur(original, photo, prenom) {
+    let mode = "fondu";
+    const dessus = el("img", { class: "cmp-dessus", src: photo, alt: `Photo de ${prenom}` });
+    const pile = el("div", { class: "cmp-pile" }, el("img", { class: "cmp-base", src: original, alt: "Photo d’origine" }), dessus);
+    const curseur = el("input", { type: "range", min: "0", max: "100", value: "50", class: "cmp-curseur", "aria-label": "De la photo d’origine à la photo reçue" });
+    const legende = el("div", { class: "cmp-legende" }, el("span", { text: "◀ Original" }), el("span", { text: `${prenom} ▶` }));
+    const colonne = el("div", { class: "cmp-colonne" },
+      el("p", { class: "consigne", text: "Original" }), el("img", { src: original, alt: "" }),
+      el("p", { class: "consigne", text: `Photo de ${prenom}` }), el("img", { src: photo, alt: "" }));
+    const modes = [["fondu", "Fondu"], ["rideau", "Rideau"], ["colonne", "L’une sous l’autre"]];
+    const onglets = el("div", { class: "onglets cmp-modes" }, modes.map(([k, t]) => el("button", { type: "button", "data-mode": k, text: t, onclick: () => { mode = k; appliquer(); } })));
+    function appliquer() {
+      const x = Number(curseur.value);
+      dessus.style.opacity = mode === "fondu" ? String(x / 100) : "1";
+      dessus.style.clipPath = mode === "rideau" ? `inset(0 ${100 - x}% 0 0)` : "none";
+      const enColonne = mode === "colonne";
+      for (const n of [pile, curseur, legende]) n.style.display = enColonne ? "none" : "";
+      colonne.style.display = enColonne ? "" : "none";
+      for (const b of onglets.children) b.classList.toggle("actif", b.dataset.mode === mode);
+    }
+    curseur.addEventListener("input", appliquer);
+    appliquer();
+    return el("div", { class: "comparateur" }, onglets, pile, curseur, legende, colonne,
+      el("p", { class: "consigne", style: "margin-top:6px", text: "Glisse le curseur pour passer de l’original à la photo reçue." }));
+  }
+
+  // Regarder la photo d’un défi (posée sur l’original), l’enregistrer et valider les points.
   async function voirPhoto(j, c) {
     const { f, fermer } = fenetre(`Photo de ${j.prenom}, case ${c.numero}`);
     const zone = el("div", { class: "photo-a-valider" }, el("p", { class: "consigne", text: "Chargement de la photo…" }));
@@ -124,7 +155,8 @@
       zone, actions);
     let image = null, erreur = null;
     try { image = await rpc("adm_photo_defi", { p_slug: slug, p_pin: pin, p_joueur: j.id, p_numero: c.numero }); } catch (e) { erreur = e.message; }
-    zone.replaceChildren(image ? el("img", { src: image, alt: `Photo du défi de ${j.prenom}` })
+    const original = (((variante(c, j.niveau) || {}).contenu || {}).images || [])[0];
+    zone.replaceChildren(image ? (original ? comparateur(original, image, j.test ? "toi" : j.prenom) : el("img", { src: image, alt: `Photo du défi de ${j.prenom}` }))
       : el("p", { class: erreur ? "message erreur" : "consigne", text: erreur || "Pas de photo pour ce défi." }));
     const nomFichier = `defi-case-${c.numero}-${j.prenom}.jpg`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9.-]+/g, "-");
     actions.replaceChildren(...[
@@ -149,7 +181,7 @@
       return el("div", { class: "ligne-joueuse" },
         el("div", {}, el("strong", { text: `${j.test ? "Toi (test)" : j.prenom} · case ${c.numero}` }),
           el("div", { class: "s", text: `${c.titre} · envoyée ${fmtHeureCourte(ph.envoyee_at)}${validee ? ` · validé, ${p.points} points` : " · à valider"}` })),
-        el("button", { class: validee ? "btn secondaire" : "btn", type: "button", text: validee ? "Voir" : "Voir et valider", onclick: () => voirPhoto(j, c) }));
+        el("button", { class: validee ? "btn secondaire" : "btn", type: "button", text: validee ? "Voir" : "Comparer et valider", onclick: () => voirPhoto(j, c) }));
     }).filter(Boolean);
     if (!lignes.length && !toutes) return null;
     return el("div", { class: "bloc" },
@@ -202,9 +234,9 @@
       const p = progres(j.id, c.numero);
       const ph = photoDe(j.id, c.numero);
       const etatTexte = (!p ? "pas encore ouverte" : p.resolue_at ? `terminée · ${p.points} points` : "en cours")
-        + (ph ? ` · 📷 photo reçue ${fmtHeureCourte(ph.envoyee_at)}` : "");
+        + (ph ? ` · 📷 photo reçue ${fmtHeureCourte(ph.envoyee_at)}` : defiPhoto(c) && !(p && p.resolue_at) ? " · pas encore de photo" : "");
       const action = ph
-        ? el("button", { class: p && p.resolue_at ? "btn secondaire" : "btn", type: "button", text: p && p.resolue_at ? "Voir la photo" : "Voir et valider", onclick: () => voirPhoto(j, c) })
+        ? el("button", { class: p && p.resolue_at ? "btn secondaire" : "btn", type: "button", text: p && p.resolue_at ? "Voir la photo" : "📷 Comparer et valider", onclick: () => voirPhoto(j, c) })
         : c.type_score === "defi" && !(p && p.resolue_at)
           ? el("button", { class: "btn", type: "button", text: "Valider le défi (+100)", onclick: () => valider(j, c, 100).catch((e) => E.toast(e.message)) })
           : null;
@@ -212,7 +244,6 @@
     });
 
     return el("div", {},
-      blocPhotos(false),
       blocTest(),
       blocSurprise(),
       el("div", { class: "bloc" },
@@ -299,7 +330,9 @@
       el("button", { class: "ligne-case", type: "button", onclick: () => editer(c) },
         el("span", { class: "n", text: c.numero }),
         el("span", {}, el("div", { class: "t", text: c.titre || "Sans titre" }), el("div", { class: "s", text: `${fmtJour.format(new Date(c.ouverture))} · ${c.famille || ""} · flocon ${c.lettre || "—"}` })),
-        c.a_completer ? el("span", { class: "badge", text: "à compléter" }) : el("span", { class: "badge ok", text: "prête" }))));
+        el("span", { class: "badges" },
+          aValider(c).length ? el("span", { class: "badge photo", text: `📷 ${aValider(c).length} à valider` }) : null,
+          c.a_completer ? el("span", { class: "badge", text: "à compléter" }) : el("span", { class: "badge ok", text: "prête" })))));
   }
 
   // ------------------------------------------------------------ aperçu (sans rien enregistrer)
@@ -510,10 +543,25 @@
 
     dessinerPhotos();
     dessinerNiveau();
+    // Les photos déjà reçues pour ce défi, à comparer et valider sans quitter la case.
+    const recues = (donnees.photos || []).filter((ph) => ph.numero === c.numero).map((ph) => {
+      const j = donnees.joueurs.find((x) => x.id === ph.joueur_id) || Object.values(donnees.testeurs || {}).find((x) => x.id === ph.joueur_id);
+      if (!j) return null;
+      const p = progres(j.id, c.numero);
+      const validee = !!(p && p.resolue_at);
+      return el("div", { class: "ligne-joueuse" },
+        el("div", {}, el("strong", { text: j.test ? "Toi (test)" : j.prenom }),
+          el("div", { class: "s", text: `envoyée ${fmtHeureCourte(ph.envoyee_at)}${validee ? ` · validé, ${p.points} points` : " · à valider"}` })),
+        el("button", { class: validee ? "btn secondaire" : "btn", type: "button", text: validee ? "Voir" : "📷 Comparer et valider",
+          onclick: () => { fermer(); voirPhoto(j, c); } }));
+    }).filter(Boolean);
     f.append(
       el("div", { class: "fenetre-entete" },
         el("div", {}, el("p", { class: "jour", text: `Case ${c.numero} · ${fmt.format(new Date(c.ouverture))} · flocon ${c.lettre || "—"}` }), el("h2", { text: c.titre || "Nouvelle case" })),
         el("button", { class: "bouton-icone", type: "button", "aria-label": "Fermer", text: "✕", onclick: fermer })),
+      el("div", { class: "bloc", style: recues.length || defiPhoto(c) ? "" : "display:none" },
+        el("p", { class: "etiquette-bloc", text: "📷 Photos reçues" }),
+        recues.length ? el("div", { style: "display:grid;gap:8px" }, recues) : el("p", { class: "consigne", text: "Aucune photo reçue pour l’instant." })),
       el("label", { text: "Titre" }), titre,
       el("div", { class: "deux" }, el("div", {}, el("label", { text: "Famille" }), famille), el("div", {}, el("label", { text: "Calcul des points" }), type)),
       el("label", { text: "À préparer" }), preparation,
