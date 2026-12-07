@@ -469,39 +469,72 @@
       return [indices, btnIndice];
     }
 
-    // Défi photo : le joueur dépose sa photo ici, l’organisatrice la regarde dans son espace et valide ses points.
-    let photoDefi; // undefined : pas encore lue ; null : pas de photo
+    // Défi photo : la photo se dépose dans la case, se compare à l’originale et se valide.
+    // Selon la case : chaque joueur valide sa photo, tous valident la même photo (photo commune),
+    // ou c’est l’organisatrice qui valide depuis son espace.
+    let photoDefi; // undefined : pas encore lue ; sinon la réponse de cal_photo_defi_lire
     function blocPhotoDefi() {
       const bloc = el("div", { class: "bloc photo-defi" });
+      const lire = () => rpc("cal_photo_defi_lire", args()).then((r) => { photoDefi = r || {}; }, () => { photoDefi = {}; });
       const dessinerPhoto = () => {
+        const ph = photoDefi || {};
         const msg = el("p", { class: "message", role: "status" });
         const entree = el("input", { type: "file", accept: "image/*", class: "fichier-cache", tabindex: "-1", "aria-hidden": "true" });
-        const bouton = el("button", { class: "btn plein", type: "button", text: photoDefi ? "📷 Changer de photo" : "📷 Envoyer ma photo" });
-        bouton.addEventListener("click", () => entree.click());
+        const envoyer = el("button", { class: ph.image ? "btn secondaire plein" : "btn plein", type: "button", text: ph.image ? "📷 Changer la photo" : "📷 Déposer la photo" });
+        envoyer.addEventListener("click", () => {
+          if (ph.image && ph.commune && (ph.valideurs || []).some((x) => x.valide) && !confirm("Une nouvelle photo efface les validations déjà données. On la change\u202f?")) return;
+          entree.click();
+        });
         entree.addEventListener("change", async () => {
           const f = entree.files && entree.files[0];
           if (!f) return;
-          bouton.disabled = true; msg.className = "message"; msg.textContent = "Envoi de ta photo…";
+          envoyer.disabled = true; msg.className = "message"; msg.textContent = "Envoi de la photo…";
           try {
             const image = await reduirePhoto(f);
-            const r = await rpc("cal_photo_defi", args({ p_image: image }));
-            photoDefi = { image, envoyee_at: (r && r.envoyee_at) || new Date().toISOString() };
+            await rpc("cal_photo_defi", args({ p_image: image }));
+            await lire();
             E.carillon(); E.vibre([30, 50, 30]);
             dessinerPhoto();
-            E.toast("Photo envoyée\u202f! L’organisatrice va la regarder.");
-          } catch (e) { msg.className = "message erreur"; msg.textContent = e.message; bouton.disabled = false; entree.value = ""; }
+            E.toast(ph.je_valide || photoDefi.je_valide ? "Photo déposée\u202f! Compare-la à l’originale avant de valider." : "Photo déposée\u202f!");
+          } catch (e) { msg.className = "message erreur"; msg.textContent = e.message; envoyer.disabled = false; entree.value = ""; }
         });
+
+        const original = ((d.contenu || {}).images || [])[0];
+        const nom = ph.par_moi || !ph.auteur ? "ta photo" : ph.auteur;
+        const valider = ph.image && ph.je_valide && !ph.j_ai_valide
+          ? el("button", { class: "btn plein", type: "button", text: "✅ Je valide la photo" }) : null;
+        if (valider) valider.addEventListener("click", async () => {
+          valider.disabled = true;
+          try {
+            const r = await rpc("cal_photo_valider", args());
+            await lire();
+            traiter(r);
+            if (!r.resolue) {
+              const attente = (photoDefi.valideurs || []).filter((x) => !x.valide).map((x) => x.prenom);
+              E.toast(attente.length ? `Merci\u202f! Il manque encore ${attente.join(" et ")}.` : "Merci\u202f!");
+            }
+          } catch (e) { msg.className = "message erreur"; msg.textContent = e.message; valider.disabled = false; }
+        });
+
+        let consigne;
+        if (!ph.image) consigne = ph.commune ? "Défi relevé\u202f? Dépose ici la photo du groupe. Elle apparaîtra dans la case de chacun pour la comparer et la valider."
+          : ph.je_valide ? "Défi relevé\u202f? Dépose ta photo ici, puis compare-la à l’originale et valide-la."
+          : "Défi relevé\u202f? Dépose ta photo ici\u00a0: l’organisatrice la verra dans son espace et validera tes points.";
+        else if (ph.je_valide && !ph.j_ai_valide) consigne = original ? "Compare la photo à l’originale avec le curseur, puis valide-la si tout y est." : "Regarde bien la photo, puis valide-la si tout y est.";
+        else if (ph.je_valide) consigne = ph.commune ? "Tu as validé la photo ✓" : "Tu as validé ta photo ✓";
+        else consigne = ph.commune ? "La photo est déposée. Chacun la compare et la valide dans sa case." : "Ta photo est bien arrivée. L’organisatrice va la regarder et valider tes points.";
+
         bloc.replaceChildren(...[
-          el("p", { class: "consigne", style: "margin:0", text: photoDefi
-            ? "Ta photo est bien arrivée. L’organisatrice va la regarder et valider tes points. Tu peux encore la changer d’ici là."
-            : "Défi relevé\u202f? Dépose ta photo ici\u00a0: l’organisatrice la verra dans son espace et validera tes points." }),
-          photoDefi ? el("img", { class: "photo-envoyee", src: photoDefi.image, alt: "Ta photo envoyée" }) : null,
-          photoDefi ? el("p", { class: "consigne centre-texte", style: "margin:6px 0 0", text: `Envoyée ${quand(photoDefi.envoyee_at)}` }) : null,
-          entree, el("div", { class: "actions" }, bouton), msg].filter(Boolean));
+          el("p", { class: "consigne", style: "margin:0 0 10px", text: consigne }),
+          ph.image ? (original ? window.Jeux.comparateur(original, ph.image, ph.par_moi || !ph.auteur ? "toi" : ph.auteur) : el("img", { class: "photo-envoyee", src: ph.image, alt: `Photo de ${nom}` })) : null,
+          ph.image ? el("p", { class: "consigne centre-texte", style: "margin:8px 0 0", text: `Déposée${ph.commune && ph.auteur && !ph.par_moi ? ` par ${ph.auteur}` : ""} ${quand(ph.envoyee_at)}` }) : null,
+          ph.commune && (ph.valideurs || []).length ? el("ul", { class: "valideurs", "aria-label": "Validations" },
+            ph.valideurs.map((x) => el("li", { class: x.valide ? "ok" : null, text: `${x.valide ? "✓ " : ""}${x.prenom}` }))) : null,
+          entree, el("div", { class: "actions" }, valider, envoyer), msg].filter(Boolean));
       };
       if (photoDefi === undefined) {
         bloc.append(el("p", { class: "consigne", style: "margin:0", text: "…" }));
-        rpc("cal_photo_defi_lire", args()).then((r) => { photoDefi = r && r.image ? r : null; }, () => { photoDefi = null; }).then(dessinerPhoto);
+        lire().then(dessinerPhoto);
       } else dessinerPhoto();
       return bloc;
     }

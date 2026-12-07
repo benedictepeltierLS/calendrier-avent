@@ -111,61 +111,40 @@
 
   // Une case où le joueur dépose sa photo (contenu.envoi_photo sur l’un des niveaux).
   const defiPhoto = (c) => (c.variantes || []).some((v) => (v.contenu || {}).envoi_photo);
+  const photoCommune = (c) => (c.variantes || []).some((v) => (v.contenu || {}).photo_commune);
+  // Photo commune : la dernière déposée par un vrai joueur ; ceux qui l’ont validée (joueur_id).
+  const photoDuGroupe = (c) => (donnees.photos || []).filter((f) => f.numero === c.numero && donnees.joueurs.some((j) => j.id === f.joueur_id))
+    .sort((a, b) => new Date(b.envoyee_at) - new Date(a.envoyee_at))[0];
+  const validations = (c) => new Set(((donnees.photos || []).find((f) => f.numero === c.numero) || {}).validations || []);
   const aValider = (c) => (donnees.photos || []).filter((f) => f.numero === c.numero && !((progres(f.joueur_id, c.numero) || {}).resolue_at));
 
-  // La photo reçue posée sur la photo d’origine : fondu ou rideau avec le curseur, ou l’une sous l’autre.
-  function comparateur(original, photo, prenom) {
-    let mode = "fondu";
-    const dessus = el("img", { class: "cmp-dessus", src: photo, alt: `Photo de ${prenom}` });
-    const pile = el("div", { class: "cmp-pile" }, el("img", { class: "cmp-base", src: original, alt: "Photo d’origine" }), dessus);
-    const curseur = el("input", { type: "range", min: "0", max: "100", value: "50", class: "cmp-curseur", "aria-label": "De la photo d’origine à la photo reçue" });
-    const legende = el("div", { class: "cmp-legende" }, el("span", { text: "◀ Original" }), el("span", { text: `${prenom} ▶` }));
-    const colonne = el("div", { class: "cmp-colonne" },
-      el("p", { class: "consigne", text: "Original" }), el("img", { src: original, alt: "" }),
-      el("p", { class: "consigne", text: `Photo de ${prenom}` }), el("img", { src: photo, alt: "" }));
-    const modes = [["fondu", "Fondu"], ["rideau", "Rideau"], ["colonne", "L’une sous l’autre"]];
-    const onglets = el("div", { class: "onglets cmp-modes" }, modes.map(([k, t]) => el("button", { type: "button", "data-mode": k, text: t, onclick: () => { mode = k; appliquer(); } })));
-    function appliquer() {
-      const x = Number(curseur.value);
-      dessus.style.opacity = mode === "fondu" ? String(x / 100) : "1";
-      dessus.style.clipPath = mode === "rideau" ? `inset(0 ${100 - x}% 0 0)` : "none";
-      const enColonne = mode === "colonne";
-      for (const n of [pile, curseur, legende]) n.style.display = enColonne ? "none" : "";
-      colonne.style.display = enColonne ? "" : "none";
-      for (const b of onglets.children) b.classList.toggle("actif", b.dataset.mode === mode);
-    }
-    curseur.addEventListener("input", appliquer);
-    appliquer();
-    return el("div", { class: "comparateur" }, onglets, pile, curseur, legende, colonne,
-      el("p", { class: "consigne", style: "margin-top:6px", text: "Glisse le curseur pour passer de l’original à la photo reçue." }));
-  }
-
   // Regarder la photo d’un défi (posée sur l’original), l’enregistrer et valider les points.
-  async function voirPhoto(j, c) {
+  async function voirPhoto(j, c, pour) {
     const { f, fermer } = fenetre(`Photo de ${j.prenom}, case ${c.numero}`);
+    const cible = pour || j;
     const zone = el("div", { class: "photo-a-valider" }, el("p", { class: "consigne", text: "Chargement de la photo…" }));
     const ph = photoDe(j.id, c.numero);
-    const p = progres(j.id, c.numero);
+    const p = progres(cible.id, c.numero);
     const validee = !!(p && p.resolue_at);
     const actions = el("div", { class: "actions" });
     f.append(
       el("div", { class: "fenetre-entete" },
-        el("div", {}, el("p", { class: "jour", text: `Case ${c.numero} · ${j.test ? "toi (test)" : j.prenom}${ph ? ` · envoyée ${fmtHeureCourte(ph.envoyee_at)}` : ""}` }), el("h2", { text: c.titre || "Défi" })),
+        el("div", {}, el("p", { class: "jour", text: `Case ${c.numero} · ${pour ? `photo du groupe déposée par ${j.prenom}` : j.test ? "toi (test)" : j.prenom}${ph ? ` · ${fmtHeureCourte(ph.envoyee_at)}` : ""}` }), el("h2", { text: c.titre || "Défi" })),
         el("button", { class: "bouton-icone", type: "button", "aria-label": "Fermer", text: "✕", onclick: fermer })),
       zone, actions);
     let image = null, erreur = null;
     try { image = await rpc("adm_photo_defi", { p_slug: slug, p_pin: pin, p_joueur: j.id, p_numero: c.numero }); } catch (e) { erreur = e.message; }
     const original = (((variante(c, j.niveau) || {}).contenu || {}).images || [])[0];
-    zone.replaceChildren(image ? (original ? comparateur(original, image, j.test ? "toi" : j.prenom) : el("img", { src: image, alt: `Photo du défi de ${j.prenom}` }))
+    zone.replaceChildren(image ? (original ? el("div", {}, window.Jeux.comparateur(original, image, j.test ? "toi" : j.prenom), el("p", { class: "consigne", style: "margin-top:6px", text: "Glisse le curseur pour passer de l’original à la photo reçue." })) : el("img", { src: image, alt: `Photo du défi de ${j.prenom}` }))
       : el("p", { class: erreur ? "message erreur" : "consigne", text: erreur || "Pas de photo pour ce défi." }));
     const nomFichier = `defi-case-${c.numero}-${j.prenom}.jpg`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9.-]+/g, "-");
     actions.replaceChildren(...[
-      validee ? el("p", { class: "badge ok", style: "font-size:14px;padding:8px 12px", text: `Validé · ${p.points} points` }) : null,
-      !validee ? el("button", { class: "btn", type: "button", text: "Valider le défi (+100)",
-        onclick: () => valider(j, c, 100).then(fermer).catch((e) => E.toast(e.message)) }) : null,
+      validee ? el("p", { class: "badge ok", style: "font-size:14px;padding:8px 12px", text: `${pour ? `${cible.prenom} : validé` : "Validé"} · ${p.points} points` }) : null,
+      !validee ? el("button", { class: "btn", type: "button", text: pour ? `Valider le défi de ${cible.prenom} (+100)` : "Valider le défi (+100)",
+        onclick: () => valider(cible, c, 100).then(fermer).catch((e) => E.toast(e.message)) }) : null,
       !validee ? el("button", { class: "btn secondaire", type: "button", text: "Autres points…",
-        onclick: () => { const r = prompt(`Combien de points pour ${j.prenom}\u202f?`, "100"); if (r === null) return;
-          valider(j, c, Math.max(0, Math.min(150, parseInt(r, 10) || 0))).then(fermer).catch((e) => E.toast(e.message)); } }) : null,
+        onclick: () => { const r = prompt(`Combien de points pour ${cible.prenom}\u202f?`, "100"); if (r === null) return;
+          valider(cible, c, Math.max(0, Math.min(150, parseInt(r, 10) || 0))).then(fermer).catch((e) => E.toast(e.message)); } }) : null,
       image ? el("a", { class: "btn secondaire", href: image, download: nomFichier, text: "Enregistrer la photo" }) : null].filter(Boolean));
   }
 
@@ -233,10 +212,13 @@
     const lignesJoueuses = donnees.joueurs.map((j) => {
       const p = progres(j.id, c.numero);
       const ph = photoDe(j.id, c.numero);
+      const groupe = photoCommune(c) ? photoDuGroupe(c) : null;
+      const auteurGroupe = groupe && donnees.joueurs.find((x) => x.id === groupe.joueur_id);
       const etatTexte = (!p ? "pas encore ouverte" : p.resolue_at ? `terminée · ${p.points} points` : "en cours")
-        + (ph ? ` · 📷 photo reçue ${fmtHeureCourte(ph.envoyee_at)}` : defiPhoto(c) && !(p && p.resolue_at) ? " · pas encore de photo" : "");
-      const action = ph
-        ? el("button", { class: p && p.resolue_at ? "btn secondaire" : "btn", type: "button", text: p && p.resolue_at ? "Voir la photo" : "📷 Comparer et valider", onclick: () => voirPhoto(j, c) })
+        + (ph ? ` · 📷 photo déposée ${fmtHeureCourte(ph.envoyee_at)}` : defiPhoto(c) && !groupe && !(p && p.resolue_at) ? " · pas encore de photo" : "")
+        + (validations(c).has(j.id) ? " · ✓ a validé la photo" : "");
+      const action = ph || auteurGroupe
+        ? el("button", { class: p && p.resolue_at ? "btn secondaire" : "btn", type: "button", text: p && p.resolue_at ? "Voir la photo" : "📷 Comparer et valider", onclick: () => voirPhoto(ph ? j : auteurGroupe, c, ph ? null : j) })
         : c.type_score === "defi" && !(p && p.resolue_at)
           ? el("button", { class: "btn", type: "button", text: "Valider le défi (+100)", onclick: () => valider(j, c, 100).catch((e) => E.toast(e.message)) })
           : null;

@@ -1989,5 +1989,31 @@
     conteneur.replaceChildren(...[f(c, etat, outils || {})].flat(3).filter(Boolean));
   }
 
-  window.Jeux = { rendre, el, saisieIntegree, oublier, code, mecaniques: Object.keys(jeux) };
+  // Défi photo : la photo reçue posée sur la photo d’origine, en fondu ou en rideau avec un curseur, ou l’une sous l’autre.
+  function comparateur(original, photo, nom) {
+    let mode = "fondu";
+    const dessus = el("img", { class: "cmp-dessus", src: photo, alt: `Photo de ${nom}` });
+    const pile = el("div", { class: "cmp-pile" }, el("img", { class: "cmp-base", src: original, alt: "Photo d’origine" }), dessus);
+    const curseur = el("input", { type: "range", min: "0", max: "100", value: "50", class: "cmp-curseur", "aria-label": "De la photo d’origine à la nouvelle photo" });
+    const legende = el("div", { class: "cmp-legende" }, el("span", { text: "◀ Original" }), el("span", { text: `${nom} ▶` }));
+    const colonne = el("div", { class: "cmp-colonne" },
+      el("p", { class: "consigne", text: "Original" }), el("img", { src: original, alt: "" }),
+      el("p", { class: "consigne", text: `Photo de ${nom}` }), el("img", { src: photo, alt: "" }));
+    const modes = [["fondu", "Fondu"], ["rideau", "Rideau"], ["colonne", "L’une sous l’autre"]];
+    const boutons = el("div", { class: "cmp-modes" }, modes.map(([k, t]) => el("button", { type: "button", "data-mode": k, text: t, onclick: () => { mode = k; appliquer(); } })));
+    function appliquer() {
+      const x = Number(curseur.value);
+      dessus.style.opacity = mode === "fondu" ? String(x / 100) : "1";
+      dessus.style.clipPath = mode === "rideau" ? `inset(0 ${100 - x}% 0 0)` : "none";
+      const enColonne = mode === "colonne";
+      for (const n of [pile, curseur, legende]) n.style.display = enColonne ? "none" : "";
+      colonne.style.display = enColonne ? "" : "none";
+      for (const b of boutons.children) b.classList.toggle("actif", b.dataset.mode === mode);
+    }
+    curseur.addEventListener("input", appliquer);
+    appliquer();
+    return el("div", { class: "comparateur" }, boutons, pile, curseur, legende, colonne);
+  }
+
+  window.Jeux = { rendre, el, saisieIntegree, oublier, code, comparateur, mecaniques: Object.keys(jeux) };
 })();
