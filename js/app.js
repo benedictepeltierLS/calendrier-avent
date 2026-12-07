@@ -34,6 +34,32 @@
   }
   const pts = (n) => `${fmtNombre.format(n)} point${Math.abs(n) > 1 ? "s" : ""}`;
 
+  // Réduit une photo de défi (1 600 px au plus, JPEG) pour qu'elle passe vite, même en 4G.
+  function reduirePhoto(fichier) {
+    return new Promise((ok, ko) => {
+      const url = URL.createObjectURL(fichier);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        let cote = 1600, qualite = 0.85, data;
+        for (let i = 0; i < 6; i++) {
+          const k = Math.min(1, cote / Math.max(img.naturalWidth, img.naturalHeight));
+          const cv = document.createElement("canvas");
+          cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+          const ctx = cv.getContext("2d");
+          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.drawImage(img, 0, 0, cv.width, cv.height);
+          data = cv.toDataURL("image/jpeg", qualite);
+          if (data.length < 900000) break;
+          cote = Math.round(cote * 0.8); qualite = Math.max(0.6, qualite - 0.07);
+        }
+        ok(data);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); ko(new Error("Cette photo est illisible. Essaie avec une autre (JPEG ou PNG).")); };
+      img.src = url;
+    });
+  }
+
   // ------------------------------------------------------------ chargement
 
   async function charger() {
@@ -443,6 +469,43 @@
       return [indices, btnIndice];
     }
 
+    // Défi photo : le joueur dépose sa photo ici, l’organisatrice la regarde dans son espace et valide ses points.
+    let photoDefi; // undefined : pas encore lue ; null : pas de photo
+    function blocPhotoDefi() {
+      const bloc = el("div", { class: "bloc photo-defi" });
+      const dessinerPhoto = () => {
+        const msg = el("p", { class: "message", role: "status" });
+        const entree = el("input", { type: "file", accept: "image/*", class: "fichier-cache", tabindex: "-1", "aria-hidden": "true" });
+        const bouton = el("button", { class: "btn plein", type: "button", text: photoDefi ? "📷 Changer de photo" : "📷 Envoyer ma photo" });
+        bouton.addEventListener("click", () => entree.click());
+        entree.addEventListener("change", async () => {
+          const f = entree.files && entree.files[0];
+          if (!f) return;
+          bouton.disabled = true; msg.className = "message"; msg.textContent = "Envoi de ta photo…";
+          try {
+            const image = await reduirePhoto(f);
+            const r = await rpc("cal_photo_defi", args({ p_image: image }));
+            photoDefi = { image, envoyee_at: (r && r.envoyee_at) || new Date().toISOString() };
+            E.carillon(); E.vibre([30, 50, 30]);
+            dessinerPhoto();
+            E.toast("Photo envoyée\u202f! L’organisatrice va la regarder.");
+          } catch (e) { msg.className = "message erreur"; msg.textContent = e.message; bouton.disabled = false; entree.value = ""; }
+        });
+        bloc.replaceChildren(...[
+          el("p", { class: "consigne", style: "margin:0", text: photoDefi
+            ? "Ta photo est bien arrivée. L’organisatrice va la regarder et valider tes points. Tu peux encore la changer d’ici là."
+            : "Défi relevé\u202f? Dépose ta photo ici\u00a0: l’organisatrice la verra dans son espace et validera tes points." }),
+          photoDefi ? el("img", { class: "photo-envoyee", src: photoDefi.image, alt: "Ta photo envoyée" }) : null,
+          photoDefi ? el("p", { class: "consigne centre-texte", style: "margin:6px 0 0", text: `Envoyée ${quand(photoDefi.envoyee_at)}` }) : null,
+          entree, el("div", { class: "actions" }, bouton), msg].filter(Boolean));
+      };
+      if (photoDefi === undefined) {
+        bloc.append(el("p", { class: "consigne", style: "margin:0", text: "…" }));
+        rpc("cal_photo_defi_lire", args()).then((r) => { photoDefi = r && r.image ? r : null; }, () => { photoDefi = null; }).then(dessinerPhoto);
+      } else dessinerPhoto();
+      return bloc;
+    }
+
     function dessinerBas() {
       const parties = [];
       const t = d.type_score;
@@ -482,6 +545,8 @@
             extra.push(blocIndices(), stop);
           } else extra.push(blocIndices());
           parties.push(el("div", { class: "bloc" }, extra));
+        } else if (t === "defi" && d.contenu && d.contenu.envoi_photo) {
+          parties.push(blocPhotoDefi());
         } else if (t === "defi") {
           parties.push(el("div", { class: "bloc" }, el("p", { class: "consigne", style: "margin:0", text: (d.contenu && d.contenu.validation) || "Défi relevé ? Envoie ta photo sur le groupe de la famille : l’organisatrice validera tes points ici." })));
         }

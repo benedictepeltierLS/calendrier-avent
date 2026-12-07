@@ -54,6 +54,8 @@
     donnees.testeurs = {};
     for (const j of donnees.joueurs.filter((x) => x.test)) donnees.testeurs[j.niveau] = j;
     donnees.joueurs = donnees.joueurs.filter((x) => !x.test);
+    // Photos des défis envoyées par les joueurs (base pas encore à jour : aucune).
+    try { donnees.photos = (await rpc("adm_photos_defi", { p_slug: slug, p_pin: pin })) || []; } catch (e) { donnees.photos = []; }
     if (!donnees.testeurs.junior || !donnees.testeurs.expert) {
       try {
         const ids = await rpc("adm_test", { p_slug: slug, p_pin: pin });
@@ -104,6 +106,57 @@
     return [...etapes, ...(v.reponses || []).slice(0, 1)].join(" → ") || "(pas de réponse : jeu à score ou défi)";
   }
 
+  const photoDe = (joueurId, numero) => (donnees.photos || []).find((f) => f.joueur_id === joueurId && f.numero === numero);
+  const fmtHeureCourte = (iso) => fmt.format(new Date(iso)).replace(/(\d+):(\d+)/, (m, h, mn) => `à ${h}\u00a0h\u00a0${mn}`).replace(/ à à /, " à ");
+
+  // Regarder la photo d’un défi, l’enregistrer et valider les points.
+  async function voirPhoto(j, c) {
+    const { f, fermer } = fenetre(`Photo de ${j.prenom}, case ${c.numero}`);
+    const zone = el("div", { class: "photo-a-valider" }, el("p", { class: "consigne", text: "Chargement de la photo…" }));
+    const ph = photoDe(j.id, c.numero);
+    const p = progres(j.id, c.numero);
+    const validee = !!(p && p.resolue_at);
+    const actions = el("div", { class: "actions" });
+    f.append(
+      el("div", { class: "fenetre-entete" },
+        el("div", {}, el("p", { class: "jour", text: `Case ${c.numero} · ${j.test ? "toi (test)" : j.prenom}${ph ? ` · envoyée ${fmtHeureCourte(ph.envoyee_at)}` : ""}` }), el("h2", { text: c.titre || "Défi" })),
+        el("button", { class: "bouton-icone", type: "button", "aria-label": "Fermer", text: "✕", onclick: fermer })),
+      zone, actions);
+    let image = null, erreur = null;
+    try { image = await rpc("adm_photo_defi", { p_slug: slug, p_pin: pin, p_joueur: j.id, p_numero: c.numero }); } catch (e) { erreur = e.message; }
+    zone.replaceChildren(image ? el("img", { src: image, alt: `Photo du défi de ${j.prenom}` })
+      : el("p", { class: erreur ? "message erreur" : "consigne", text: erreur || "Pas de photo pour ce défi." }));
+    const nomFichier = `defi-case-${c.numero}-${j.prenom}.jpg`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9.-]+/g, "-");
+    actions.replaceChildren(...[
+      validee ? el("p", { class: "badge ok", style: "font-size:14px;padding:8px 12px", text: `Validé · ${p.points} points` }) : null,
+      !validee ? el("button", { class: "btn", type: "button", text: "Valider le défi (+100)",
+        onclick: () => valider(j, c, 100).then(fermer).catch((e) => E.toast(e.message)) }) : null,
+      !validee ? el("button", { class: "btn secondaire", type: "button", text: "Autres points…",
+        onclick: () => { const r = prompt(`Combien de points pour ${j.prenom}\u202f?`, "100"); if (r === null) return;
+          valider(j, c, Math.max(0, Math.min(150, parseInt(r, 10) || 0))).then(fermer).catch((e) => E.toast(e.message)); } }) : null,
+      image ? el("a", { class: "btn secondaire", href: image, download: nomFichier, text: "Enregistrer la photo" }) : null].filter(Boolean));
+  }
+
+  // Les photos reçues : à valider seulement (Aujourd’hui), ou toutes (Suivi).
+  function blocPhotos(toutes) {
+    const lignes = (donnees.photos || []).map((ph) => {
+      const j = donnees.joueurs.find((x) => x.id === ph.joueur_id) || Object.values(donnees.testeurs || {}).find((x) => x.id === ph.joueur_id);
+      const c = donnees.cases.find((x) => x.numero === ph.numero);
+      if (!j || !c) return null;
+      const p = progres(j.id, c.numero);
+      const validee = !!(p && p.resolue_at);
+      if (!toutes && validee) return null;
+      return el("div", { class: "ligne-joueuse" },
+        el("div", {}, el("strong", { text: `${j.test ? "Toi (test)" : j.prenom} · case ${c.numero}` }),
+          el("div", { class: "s", text: `${c.titre} · envoyée ${fmtHeureCourte(ph.envoyee_at)}${validee ? ` · validé, ${p.points} points` : " · à valider"}` })),
+        el("button", { class: validee ? "btn secondaire" : "btn", type: "button", text: validee ? "Voir" : "Voir et valider", onclick: () => voirPhoto(j, c) }));
+    }).filter(Boolean);
+    if (!lignes.length && !toutes) return null;
+    return el("div", { class: "bloc" },
+      el("p", { class: "etiquette-bloc", text: toutes ? "📷 Photos des défis" : `📷 Photo${lignes.length > 1 ? "s" : ""} à valider` }),
+      lignes.length ? el("div", { style: "display:grid;gap:8px" }, lignes) : el("p", { class: "consigne", text: "Aucune photo reçue pour l’instant." }));
+  }
+
   async function valider(j, c, points) {
     await rpc("adm_progression", { p_slug: slug, p_pin: pin, p_joueur: j.id, p_numero: c.numero, p_action: "valider", p_points: points });
     await charger(); dessiner(); E.toast(`Case ${c.numero} validée pour ${j.prenom}.`);
@@ -147,14 +200,19 @@
 
     const lignesJoueuses = donnees.joueurs.map((j) => {
       const p = progres(j.id, c.numero);
-      const etatTexte = !p ? "pas encore ouverte" : p.resolue_at ? `terminée · ${p.points} points` : "en cours";
-      const action = c.type_score === "defi" && !(p && p.resolue_at)
-        ? el("button", { class: "btn", type: "button", text: "Valider le défi (+100)", onclick: () => valider(j, c, 100).catch((e) => E.toast(e.message)) })
-        : null;
+      const ph = photoDe(j.id, c.numero);
+      const etatTexte = (!p ? "pas encore ouverte" : p.resolue_at ? `terminée · ${p.points} points` : "en cours")
+        + (ph ? ` · 📷 photo reçue ${fmtHeureCourte(ph.envoyee_at)}` : "");
+      const action = ph
+        ? el("button", { class: p && p.resolue_at ? "btn secondaire" : "btn", type: "button", text: p && p.resolue_at ? "Voir la photo" : "Voir et valider", onclick: () => voirPhoto(j, c) })
+        : c.type_score === "defi" && !(p && p.resolue_at)
+          ? el("button", { class: "btn", type: "button", text: "Valider le défi (+100)", onclick: () => valider(j, c, 100).catch((e) => E.toast(e.message)) })
+          : null;
       return el("div", { class: "ligne-joueuse" }, el("div", {}, el("strong", { text: j.prenom }), el("span", { class: "s", text: ` · ${NIVEAUX[j.niveau] || j.niveau}` }), el("div", { class: "s", text: etatTexte })), action);
     });
 
     return el("div", {},
+      blocPhotos(false),
       blocTest(),
       blocSurprise(),
       el("div", { class: "bloc" },
@@ -365,6 +423,7 @@
     const type = el("select", { class: "champ" }, Object.entries(TYPES).map(([k, v]) => el("option", { value: k, selected: k === c.type_score, text: v })));
     const preparation = el("input", { class: "champ", value: c.preparation || "", placeholder: "Note pour toi (ce qu’il faut préparer)" });
     const aCompleter = el("input", { type: "checkbox", checked: c.a_completer });
+    const envoiPhoto = el("input", { type: "checkbox", checked: !!((vs.expert.contenu || {}).envoi_photo || (vs.junior.contenu || {}).envoi_photo) });
 
     // Photos ajoutées aux deux niveaux : contenu.images, ou contenu.recompense_images quand le jeu cache une récompense
     // (elles ne sont alors envoyées au joueur qu'une fois le jeu terminé).
@@ -434,6 +493,10 @@
       enregistrer.disabled = true;
       try {
         lireNiveau();
+        for (const n of Object.keys(vs)) {
+          vs[n].contenu = vs[n].contenu || {};
+          if (envoiPhoto.checked && type.value === "defi") vs[n].contenu.envoi_photo = true; else delete vs[n].contenu.envoi_photo;
+        }
         await rpc("adm_maj_case", { p_slug: slug, p_pin: pin, p_numero: c.numero, p_data: { titre: titre.value, famille: famille.value, type_score: type.value, preparation: preparation.value, a_completer: aCompleter.checked } });
         for (const n of Object.keys(vs)) await rpc("adm_maj_variante", { p_slug: slug, p_pin: pin, p_numero: c.numero, p_niveau: n, p_data: vs[n] });
         await charger();
@@ -456,6 +519,7 @@
       el("label", { text: "À préparer" }), preparation,
       photos,
       zoneNiveau,
+      el("label", { style: "display:flex;gap:8px;align-items:center" }, envoiPhoto, "Défi photo\u00a0: le joueur dépose sa photo dans la case (avec «\u00a0Défi validé à la main\u00a0»)"),
       el("label", { style: "display:flex;gap:8px;align-items:center" }, aCompleter, "Jeu encore à compléter"),
       el("div", { class: "actions" }, enregistrer), msg);
   }
@@ -465,9 +529,9 @@
   function vueSuivi() {
     const ouvertes = donnees.cases.filter((c) => new Date(c.ouverture) <= maintenant());
     if (!ouvertes.length) return el("div", { class: "bandeau", text: "Aucune case n’est encore ouverte. Le suivi apparaîtra le 1er décembre." });
-    const symbole = (p) => !p ? "·" : p.resolue_at ? String(p.points) : "…";
-    return el("div", { class: "bloc", style: "overflow-x:auto" },
-      el("p", { class: "consigne", text: "Points par case. « … » : commencée. Touche une case pour la valider (défi, blocage) ou l’effacer." }),
+    const symbole = (p, ph) => !p ? (ph ? "📷" : "·") : p.resolue_at ? String(p.points) : ph ? "📷" : "…";
+    return el("div", {}, (donnees.photos || []).length ? blocPhotos(true) : null, el("div", { class: "bloc", style: "overflow-x:auto" },
+      el("p", { class: "consigne", text: "Points par case. « … » : commencée. 📷\u00a0: photo de défi à regarder. Touche une case pour la valider (défi, blocage) ou l’effacer." }),
       el("table", { class: "suivi" },
         el("thead", {}, el("tr", {}, el("th", { text: "Case" }), donnees.joueurs.map((j) => el("th", { text: j.prenom })))),
         el("tbody", {},
@@ -476,9 +540,11 @@
             el("td", { text: `${c.numero} · ${c.titre}` }),
             donnees.joueurs.map((j) => {
               const p = progres(j.id, c.numero);
-              return el("td", {}, el("button", { type: "button", text: symbole(p), title: p ? `${p.indices_utilises} indice(s), ${p.erreurs} erreur(s)` : "pas ouverte",
+              const ph = photoDe(j.id, c.numero);
+              return el("td", {}, el("button", { type: "button", text: symbole(p, ph), title: ph && !(p && p.resolue_at) ? "photo à regarder" : p ? `${p.indices_utilises} indice(s), ${p.erreurs} erreur(s)` : "pas ouverte",
                 onclick: async () => {
                   try {
+                    if (ph && !(p && p.resolue_at)) { voirPhoto(j, c); return; }
                     if (p && p.resolue_at) {
                       if (!confirm(`Effacer la progression de ${j.prenom} sur la case ${c.numero} ?`)) return;
                       await rpc("adm_progression", { p_slug: slug, p_pin: pin, p_joueur: j.id, p_numero: c.numero, p_action: "effacer" });
@@ -490,7 +556,7 @@
                     }
                   } catch (e) { E.toast(e.message); }
                 } }));
-            }))))));
+            })))))));
   }
 
   // ------------------------------------------------------------ réglages
